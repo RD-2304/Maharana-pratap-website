@@ -20,6 +20,10 @@
     --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
 
+html {
+    font-size: 16px;
+}
+
 body {
     font-family: 'Inter', Arial, sans-serif;
     margin: 0;
@@ -27,6 +31,7 @@ body {
     background: var(--page-bg);
     color: var(--text-color);
     line-height: 1.75;
+    font-size: 1rem;
     transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -639,14 +644,6 @@ nav ul li a:focus {
     .language-selector {
         position: static;
     }
-
-    nav > .latest-update {
-        position: absolute;
-        top: 52px;
-        right: 0;
-        width: 189px;
-        margin: 0;
-    }
 }
 
 main {
@@ -655,66 +652,52 @@ main {
     padding: 2.5rem 1.5rem;
 }
 
-.latest-update {
-    position: relative;
-    width: 190px;
-    margin-top: 0.85rem;
-    padding: 0.9rem 1rem 1rem;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 10px;
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+main > h1,
+main h1 {
+    font-size: clamp(2.2rem, 4vw, 3.2rem);
+    line-height: 1.12;
+    margin: 0 0 1.25rem;
+    letter-spacing: -0.04em;
 }
 
-.latest-update::before {
-    display: block;
-    width: 34px;
-    height: 3px;
-    margin-bottom: 0.75rem;
-    border-radius: 3px;
-    background: #ffd166;
-    content: '';
+main h2 {
+    font-size: clamp(1.5rem, 2.3vw, 2.2rem);
+    line-height: 1.25;
+    margin: 0 0 1rem;
 }
 
-nav > .latest-update {
-    order: -1;
+main h3 {
+    font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+    line-height: 1.35;
+    margin: 0 0 0.9rem;
 }
 
-.latest-update__label {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0.2rem;
-    color: #ffd166;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+main p,
+main li,
+main a,
+section p,
+section li,
+section a,
+.about-card p,
+.visitor-panel p,
+.legacy-card p,
+.timeline-item p,
+.card p {
+    font-size: 1.04rem;
+    line-height: 1.75;
 }
 
-.latest-update__label::before {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #72d572;
-    box-shadow: 0 0 0 3px rgba(114, 213, 114, 0.16);
-    content: '';
-}
-
-.latest-update__date {
-    display: block;
-    margin-bottom: 0.55rem;
-    color: rgba(255, 255, 255, 0.62);
-    font-size: 0.62rem;
-    letter-spacing: 0.1em;
-}
-
-.latest-update p {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 0.78rem;
-    line-height: 1.5;
+main > section,
+main > article,
+main > div,
+section,
+article,
+.card,
+.legacy-card,
+.timeline-item,
+.about-card,
+.visitor-panel {
+    margin-bottom: 1.5rem;
 }
 
 #hero {
@@ -1383,6 +1366,13 @@ button:hover {
     font-size: 0.95rem;
 }
 
+.footer-note--updated {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    opacity: 0.82;
+    letter-spacing: 0.02em;
+}
+  
 .footer-developer {
     display: flex;
     flex-wrap: wrap;
@@ -2214,11 +2204,6 @@ nav ul li a {
 
     main {
         padding: 1rem 0.75rem;
-    }
-
-    .latest-update {
-        width: auto;
-        margin: 0.75rem 0 0;
     }
 
     section,

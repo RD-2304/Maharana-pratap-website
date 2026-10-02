@@ -361,12 +361,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     const results = document.createDocumentFragment();
 
                     data.query.search.forEach(result => {
-                        const item = document.createElement('button');
+                        const item = document.createElement('a');
                         const title = document.createElement('div');
                         const excerpt = document.createElement('div');
 
                         item.className = 'wiki-result-item';
-                        item.type = 'button';
+                        item.href = `https://en.wikipedia.org/wiki/${encodeURIComponent(result.title.replace(/ /g, '_'))}`;
+                        item.target = '_blank';
+                        item.rel = 'noopener noreferrer';
                         item.setAttribute('aria-label', `Read Wikipedia summary for ${result.title}`);
 
                         title.className = 'wiki-result-title';
@@ -374,10 +376,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                         excerpt.className = 'wiki-result-excerpt';
                         excerpt.textContent = `${String(result.snippet).replace(/<[^>]*>/g, '')}...`;
-
                         item.appendChild(title);
                         item.appendChild(excerpt);
-                        item.addEventListener('click', () => showWikipediaArticle(result.title));
+                        item.appendChild(excerpt);
                         results.appendChild(item);
                     });
 
@@ -645,25 +646,7 @@ document.addEventListener('DOMContentLoaded', function() {
             'His later resistance relied on the Aravalli hills, loyal allies, and guerrilla tactics.'
         ];
 
-        const scrollToLatestAiMessage = () => {
-            const latestMessage = aiWindow.querySelector('.ai-message:last-child');
-            if (!latestMessage) return;
-
-            const section = document.getElementById('ai-assistant');
-            const targetY = latestMessage.getBoundingClientRect().top + window.pageYOffset - 90;
-
-            window.scrollTo({
-                top: Math.max(0, targetY),
-                behavior: 'smooth'
-            });
-
-            if (section && section.getBoundingClientRect().top < 0) {
-                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        };
-
         const addAiMessage = (speaker, text, type, options = {}) => {
-            const shouldScroll = options.scrollTo === true;
             const message = document.createElement('div');
             message.className = `ai-message ai-message-${type}`;
 
@@ -677,12 +660,9 @@ document.addEventListener('DOMContentLoaded', function() {
             message.appendChild(name);
             message.appendChild(copy);
             aiWindow.appendChild(message);
-            aiWindow.scrollTop = aiWindow.scrollHeight;
 
-            if (shouldScroll) {
-                window.requestAnimationFrame(() => {
-                    scrollToLatestAiMessage();
-                });
+            if (options.scrollToBottom !== false) {
+                aiWindow.scrollTop = aiWindow.scrollHeight;
             }
         };
 
@@ -898,12 +878,12 @@ document.addEventListener('DOMContentLoaded', function() {
             return `${shortAnswer}\n\nSteps:\n- Identify the operation: ${label}.\n- Use the two numbers: ${left} and ${right}.\n- Calculate the result: ${roundedResult}.\n\nConclusion:\nThe answer is ${roundedResult}.`;
         };
 
-        const fetchWikipediaTopic = async (question) => {
+        const fetchWikipediaTopic = async (question, detailed = false) => {
             if (typeof window.fetch !== 'function') return null;
 
             const query = question
                 .replace(/[?!]+$/g, '')
-                .replace(/\b(please|can you|could you|would you|tell me|explain|describe|give me|show me|what is|what are|who is|who was|where is|when was|why did|how did|how does|how is)\b/gi, ' ')
+                .replace(/\b(please|can you|could you|would you|tell me|about|explain|describe|give me|show me|what is|what are|who is|who was|where is|when was|why did|how did|how does|how is)\b/gi, ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
             if (query.length < 2) return null;
@@ -917,7 +897,9 @@ document.addEventListener('DOMContentLoaded', function() {
             searchUrl.searchParams.set('origin', '*');
 
             const searchResponse = await fetch(searchUrl.toString(), { credentials: 'omit' });
-            if (!searchResponse.ok) return null;
+            if (!searchResponse.ok) {
+                throw new Error('Wikipedia search request failed.');
+            }
 
             const searchData = await searchResponse.json();
             const title = searchData &&
@@ -931,7 +913,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const extractUrl = new URL('https://en.wikipedia.org/w/api.php');
             extractUrl.searchParams.set('action', 'query');
             extractUrl.searchParams.set('prop', 'extracts');
-            extractUrl.searchParams.set('exintro', '1');
+            if (!detailed) {
+                extractUrl.searchParams.set('exintro', '1');
+            }
             extractUrl.searchParams.set('explaintext', '1');
             extractUrl.searchParams.set('redirects', '1');
             extractUrl.searchParams.set('titles', title);
@@ -939,7 +923,9 @@ document.addEventListener('DOMContentLoaded', function() {
             extractUrl.searchParams.set('origin', '*');
 
             const extractResponse = await fetch(extractUrl.toString(), { credentials: 'omit' });
-            if (!extractResponse.ok) return null;
+            if (!extractResponse.ok) {
+                throw new Error('Wikipedia article request failed.');
+            }
 
             const extractData = await extractResponse.json();
             const pages = extractData && extractData.query && extractData.query.pages
@@ -956,14 +942,20 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         const buildWikipediaAnswer = (question, topic, isAdvanced) => {
-            const summary = trimToSentences(topic.extract, isAdvanced ? 6 : 2);
-            if (!summary) return null;
+            const articleText = (topic.extract || '').trim();
+            if (!articleText) return null;
 
             if (!isAdvanced) {
-                return `${topic.title}: ${summary}`;
+                return `${topic.title}: ${trimToSentences(articleText, 2)}`;
             }
 
-            return `Here is a detailed in-page answer for "${question}".\n\nOverview:\n${summary}\n\nRemember :\n- The Ai is currently under (Beta version). So it make mistake in answering questions. \n- If the question needs current news, medical, legal, or financial decisions, verify it with a trusted current source.\n\n`;
+            const articleLimit = 12000;
+            const detailedText = articleText.slice(0, articleLimit).trim();
+            const wasTruncated = articleText.length > articleLimit;
+            const articleUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(topic.title.replace(/ /g, '_'))}`;
+            const licenseUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
+
+            return `Detailed knowledge Answer For Your search" ${question}"\n\n${detailedText}${wasTruncated ? '\n\n"Browsing for more"' : ''}.`;
         };
 
         const isPratapHistoryQuestion = question => {
@@ -973,19 +965,21 @@ document.addEventListener('DOMContentLoaded', function() {
         const resolveAiAnswer = async (question, options = {}) => {
             const isAdvanced = options.advanced === true;
             const conversationAnswer = getConversationAnswer(question, isAdvanced);
-            if (conversationAnswer) return conversationAnswer;
+            const isConversational = /^(hi|hello|hey|namaste|hlo|jai|jai hind|jai maharana|thanks|thank you|dhanyavaad|shukriya|how are you|how r u|how r u doing|how r u feeling|can you help me|can u help me|can u help|can you help)[?.!]*$/i
+                .test(normalizeUserQuery(question));
+            if (conversationAnswer && (!isAdvanced || isConversational)) return conversationAnswer;
 
             const calculationAnswer = getSimpleCalculationAnswer(question, isAdvanced);
             if (calculationAnswer) return calculationAnswer;
 
             const bestMatch = getBestKeywordMatch(aiAnswers, question);
 
-            if (bestMatch && isPratapHistoryQuestion(question)) {
-                return isAdvanced ? buildAdvancedLocalAnswer(question, bestMatch) : getAiAnswer(question);
+            if (!isAdvanced && bestMatch && isPratapHistoryQuestion(question)) {
+                return getAiAnswer(question);
             }
 
             try {
-                const wikiTopic = await fetchWikipediaTopic(question);
+                const wikiTopic = await fetchWikipediaTopic(question, isAdvanced);
                 const wikiAnswer = wikiTopic ? buildWikipediaAnswer(question, wikiTopic, isAdvanced) : null;
 
                 if (wikiAnswer) {
@@ -995,9 +989,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error('AI knowledge lookup failed', error);
             }
 
-            return isAdvanced
-                ? buildAdvancedFallbackAnswer(question)
-                : 'I can answer inside this chat. Try asking about Maharana Pratap, Haldighati, Chetak, Mewar, or type a clear topic name for a general answer.';
+            if (isAdvanced) {
+                return 'I could not load this article for this topic. error: ' + (error && error.message ? error.message : 'unknown') + '\n\n' + buildAdvancedFallbackAnswer(question);
+            }
+
+            return 'I can answer inside this chat. Try asking about Maharana Pratap, Haldighati, Chetak, Mewar, or type a clear topic name for a general answer.';
         };
         const resetAiChat = () => {
             aiRequestToken += 1;
@@ -1039,13 +1035,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 removeAiLoadingMessage(loadingMessage);
-                addAiMessage('Pratap AI', answer, 'bot', { scrollTo: true });
+                addAiMessage('Pratap AI', answer, 'bot', { scrollToBottom: !isAdvanced });
             } catch (error) {
                 console.error('AI answer failed', error);
 
                 if (requestToken === aiRequestToken) {
                     removeAiLoadingMessage(loadingMessage);
-                    addAiMessage('Pratap AI', 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.', 'bot', { scrollTo: true });
+                    addAiMessage('Pratap AI', 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.', 'bot');
                 }
             } finally {
                 if (requestToken === aiRequestToken) {
@@ -1168,7 +1164,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
         const addAiWarning = (text) => {
-            addAiMessage('Pratap AI', text, 'bot', { scrollTo: true });
+            addAiMessage('Pratap AI', text, 'bot');
         };
 
         const updateAdvancedModeUi = () => {
