@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const savedMuted = safeStorageGet('backgroundMusicMuted') === 'true';
     let unlockHandlersAdded = false;
 
-    audio.src = 'rajput%20clan.mp3';
+    audio.src = 'shoorveer mp.mp3';
     audio.loop = true;
     audio.volume = 0.45;
     audio.muted = savedMuted;
@@ -447,11 +447,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiForm = document.getElementById('ai-question-form');
     const aiInput = document.getElementById('ai-question-input');
     const aiWindow = document.getElementById('ai-chat-window');
+    const aiToolShell = document.querySelector('.ai-tool-shell');
+    const aiLauncher = document.getElementById('ai-launcher');
+    const aiCloseButton = document.getElementById('ai-close-button');
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
     const aiAdvancedModeButton = document.getElementById('ai-advanced-mode-btn');
 
     if (aiForm && aiInput && aiWindow) {
+        const setAiDrawerOpen = (isOpen) => {
+            if (!aiToolShell || !aiLauncher) return;
+
+            aiToolShell.classList.toggle('is-open', isOpen);
+            aiToolShell.setAttribute('aria-hidden', String(!isOpen));
+            aiLauncher.setAttribute('aria-expanded', String(isOpen));
+            document.body.classList.toggle('ai-drawer-open', isOpen);
+
+            if (isOpen) {
+                window.setTimeout(() => aiInput.focus(), 260);
+            } else {
+                aiLauncher.focus();
+            }
+        };
+
+        if (aiLauncher) {
+            aiLauncher.addEventListener('click', () => {
+                const isOpen = aiToolShell && aiToolShell.classList.contains('is-open');
+                setAiDrawerOpen(!isOpen);
+            });
+        }
+
+        if (aiCloseButton) {
+            aiCloseButton.addEventListener('click', () => setAiDrawerOpen(false));
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && aiToolShell && aiToolShell.classList.contains('is-open')) {
+                setAiDrawerOpen(false);
+            }
+        });
+
         const aiSubmitButton = aiForm.querySelector('button[type="submit"]');
         let advancedModeEnabled = safeStorageGet('pratapAiAdvancedMode') === 'true';
         let aiRequestToken = 0;

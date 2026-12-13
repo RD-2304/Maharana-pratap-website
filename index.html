@@ -88,6 +88,16 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
 
         </nav>
     </header>
+
+    <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open AI assistant" title="Open AI assistant">
+        <span class="ai-launcher-orb" aria-hidden="true">
+            <span class="ai-launcher-core">AI</span>
+            <span class="ai-launcher-ring ai-launcher-ring-one"></span>
+            <span class="ai-launcher-ring ai-launcher-ring-two"></span>
+            <span class="ai-launcher-star ai-launcher-star-one"></span>
+            <span class="ai-launcher-star ai-launcher-star-two"></span>
+        </span>
+    </button>
     <main>
         <section id="hero">
             <div class="hero-content">
@@ -403,17 +413,19 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                 </article> -->
             </div>
         </section>
+        <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
         <section id="ai-assistant" class="ai-assistant">
             <div class="ai-assistant-header">
                 <div>
                     <span class="section-kicker">AI Tool</span>
-                    <h2>AI History Assistant</h2>
+                    <h2 id="ai-assistant-title"> Pratap Ai </h2>
                 </div>
                 <!-- Disclaimer Bar -->
 <div class="ai-disclaimer">
     <p class="scroll-text"> <strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses.  Please verify important information independently.</p>
 </div>
                 <button type="button" id="ai-new-chat-button" class="ai-new-chat-button"><span class="material-icons" aria-hidden="true">add</span> New Chat</button>
+                <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
             </div>
             <div class="ai-status" aria-label="Assistant status">
                     <span></span>
@@ -505,6 +517,7 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
     </div>
     <button type="submit">Ask AI</button>
 </form>
+</section>
 </section>
 
         <section id="key-facts">
