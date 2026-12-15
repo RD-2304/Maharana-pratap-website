@@ -1657,6 +1657,10 @@ document.addEventListener('DOMContentLoaded', function() {
             <figure class="gallery-lightbox-figure">
                 <img class="gallery-lightbox-image" src="" alt="">
                 <figcaption class="gallery-lightbox-caption"></figcaption>
+                <div class="gallery-lightbox-actions">
+                    <button type="button" class="gallery-lightbox-download">Download with watermark</button>
+                    <span class="gallery-lightbox-download-status" role="status" aria-live="polite"></span>
+                </div>
             </figure>
         `;
         document.body.appendChild(lightbox);
@@ -1664,6 +1668,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const lightboxImage = lightbox.querySelector('.gallery-lightbox-image');
         const lightboxCaption = lightbox.querySelector('.gallery-lightbox-caption');
         const lightboxClose = lightbox.querySelector('.gallery-lightbox-close');
+        const lightboxDownload = lightbox.querySelector('.gallery-lightbox-download');
+        const lightboxDownloadStatus = lightbox.querySelector('.gallery-lightbox-download-status');
         let focusedBeforeLightbox = null;
 
         const closeLightbox = () => {
@@ -1671,6 +1677,7 @@ document.addEventListener('DOMContentLoaded', function() {
             lightbox.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('lightbox-open');
             lightboxImage.removeAttribute('src');
+            lightboxDownloadStatus.textContent = '';
 
             if (focusedBeforeLightbox) {
                 focusedBeforeLightbox.focus();
@@ -1685,11 +1692,77 @@ document.addEventListener('DOMContentLoaded', function() {
             lightboxImage.src = image.currentSrc || image.src;
             lightboxImage.alt = image.alt || caption;
             lightboxCaption.textContent = caption;
+            lightboxDownloadStatus.textContent = '';
             lightbox.classList.add('is-open');
             lightbox.setAttribute('aria-hidden', 'false');
             document.body.classList.add('lightbox-open');
             lightboxClose.focus();
         };
+
+        lightboxDownload.addEventListener('click', async () => {
+            if (lightboxDownload.disabled) return;
+
+            lightboxDownload.disabled = true;
+            lightboxDownloadStatus.textContent = 'Preparing download…';
+
+            try {
+                await lightboxImage.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = lightboxImage.naturalWidth;
+                canvas.height = lightboxImage.naturalHeight;
+
+                const context = canvas.getContext('2d');
+                if (!context) {
+                    throw new Error('Image export is not supported by this browser.');
+                }
+
+                context.drawImage(lightboxImage, 0, 0);
+
+                const watermarkLines = ['MAHARANA PRATAP', '© RD-2304', 'rd-2304.github.io'];
+                const fontSize = Math.max(16, Math.round(canvas.width * 0.025));
+                const lineHeight = fontSize * 1.35;
+                const padding = fontSize * 0.7;
+                context.font = `bold ${fontSize}px sans-serif`;
+                const textWidth = Math.max(...watermarkLines.map(line => context.measureText(line).width));
+                const boxWidth = textWidth + padding * 2;
+                const boxHeight = lineHeight * watermarkLines.length + padding * 2;
+                const left = canvas.width - boxWidth - padding;
+                const top = canvas.height - boxHeight - padding;
+
+                context.fillStyle = 'rgba(0, 0, 0, 0.55)';
+                context.fillRect(left, top, boxWidth, boxHeight);
+                context.fillStyle = 'rgba(255, 255, 255, 0.82)';
+                watermarkLines.forEach((line, index) => {
+                    context.fillText(line, left + padding, top + padding + fontSize + index * lineHeight);
+                });
+
+                const watermarkedImage = await new Promise((resolve, reject) => {
+                    canvas.toBlob(blob => {
+                        if (blob) {
+                            resolve(blob);
+                        } else {
+                            reject(new Error('The watermarked image could not be created.'));
+                        }
+                    }, 'image/png');
+                });
+
+                const downloadUrl = URL.createObjectURL(watermarkedImage);
+                const downloadLink = document.createElement('a');
+                const imageName = new URL(lightboxImage.src).pathname.split('/').pop()?.replace(/\.[^.]+$/, '') || 'gallery-image';
+                downloadLink.href = downloadUrl;
+                downloadLink.download = `${imageName}-watermarked.png`;
+                downloadLink.click();
+                window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+                lightboxDownloadStatus.textContent = 'Watermarked image downloaded.';
+            } catch (error) {
+                console.error('Unable to create watermarked gallery download:', error);
+                lightboxDownloadStatus.textContent = error instanceof Error
+                    ? error.message
+                    : 'Unable to create the watermarked image.';
+            } finally {
+                lightboxDownload.disabled = false;
+            }
+        });
 
         galleryImages.forEach(image => {
             image.classList.add('gallery-open-image');
