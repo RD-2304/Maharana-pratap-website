@@ -36,13 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         document.body.insertAdjacentHTML('beforeend', `
             <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open AI assistant" title="Open AI assistant">
-                <span class="ai-launcher-orb" aria-hidden="true">
-                    <span class="ai-launcher-core">AI</span>
-                    <span class="ai-launcher-ring ai-launcher-ring-one"></span>
-                    <span class="ai-launcher-ring ai-launcher-ring-two"></span>
-                    <span class="ai-launcher-star ai-launcher-star-one"></span>
-                    <span class="ai-launcher-star ai-launcher-star-two"></span>
-                </span>
+                <img class="ai-launcher-logo" src="background.jpeg" alt="" aria-hidden="true">
             </button>
             <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
                 <section id="ai-assistant" class="ai-assistant">
@@ -50,9 +44,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     <span aria-hidden="true"></span>
                 </button>
                     <div class="ai-assistant-header">
-                        <div>
-                            <span class="section-kicker">AI Tool</span>
-                        <h2 id="ai-assistant-title"><span class="ai-title-desktop">Pratap Ai</span><span class="ai-title-mobile">Ask me anything</span></h2>
+                    <div class="ai-brand">
+                        <div class="ai-brand-heading">
+                            <span class="ai-brand-mark" aria-hidden="true">
+                                <img class="ai-brand-logo" src="background.jpeg" alt="">
+                            </span>
+                            <div class="ai-brand-copy">
+                                <span class="section-kicker">AI assistant</span>
+                                <h2 id="ai-assistant-title"><span class="ai-title-desktop">Synergy AI</span><span class="ai-title-mobile">Synergy AI</span></h2>
+                            </div>
+                        </div>
                         </div>
                         <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
                     </div>
@@ -85,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <button type="button" class="ai-prompt" data-question="Give me a timeline of Maharana Pratap's key life events and dates.">Timeline</button>
                     </div>
                     <form id="ai-question-form" class="ai-question-form" novalidate>
-                        <label class="sr-only" for="ai-question-input">Ask Pratap AI</label>
+                        <label class="sr-only" for="ai-question-input">Ask Synergy AI</label>
                         <div class="ai-input-wrapper">
                             <button type="button" id="ai-add-chat-button" class="search-icon-btn ai-add-chat-button" title="More AI tools" aria-label="Open AI tools" aria-expanded="false" aria-controls="ai-tools-menu"><span class="material-icons" aria-hidden="true">add</span></button>
                             <div id="ai-tools-menu" class="ai-tools-menu" role="group" aria-label="AI tools" hidden>
@@ -97,6 +98,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             </div>
                             <input type="text" id="ai-question-input" name="q" placeholder="Ask Anything" autocomplete="off">
                             <div class="ai-input-icons">
+                                <button type="button" id="ai-new-chat-inline-button" class="ai-new-chat-inline-button" aria-label="Start a new chat" title="New chat"><span class="material-icons" aria-hidden="true">edit</span><span>New chat</span></button>
                                 <button type="button" id="voice-search-btn" class="search-icon-btn" title="Voice search"><span class="material-icons">mic</span></button>
                             </div>
                         </div>
@@ -530,6 +532,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiCloseButton = document.getElementById('ai-close-button');
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
+    const aiNewChatInlineButton = document.getElementById('ai-new-chat-inline-button');
     const aiAddChatButton = document.getElementById('ai-add-chat-button');
     const aiToolsMenu = document.getElementById('ai-tools-menu');
     const aiInputWrapper = aiForm && aiForm.querySelector('.ai-input-wrapper');
@@ -873,6 +876,7 @@ document.addEventListener('DOMContentLoaded', function() {
             'The Battle of Haldighati in 1576 became the most famous event of his life.',
             'His later resistance relied on the Aravalli hills, loyal allies, and guerrilla tactics.'
         ];
+        const aiResponseDisclaimer = 'This answer was generated by AI. Please verify important details independently.';
 
         const addAiMessage = (speaker, text, type, options = {}) => {
             const message = document.createElement('div');
@@ -887,11 +891,61 @@ document.addEventListener('DOMContentLoaded', function() {
 
             message.appendChild(name);
             message.appendChild(copy);
+            if (options.disclaimer) {
+                const disclaimer = document.createElement('span');
+                disclaimer.className = 'ai-answer-disclaimer';
+                disclaimer.textContent = options.disclaimer;
+                message.appendChild(disclaimer);
+            }
             aiWindow.appendChild(message);
 
             if (options.scrollToBottom !== false) {
                 aiWindow.scrollTop = aiWindow.scrollHeight;
             }
+        };
+
+        const addAiWelcomeMessage = () => {
+            const message = document.createElement('div');
+            message.className = 'ai-message ai-message-bot ai-welcome-card';
+
+            const heading = document.createElement('div');
+            heading.className = 'ai-welcome-heading';
+
+            const mark = document.createElement('span');
+            mark.className = 'ai-welcome-mark';
+            mark.setAttribute('aria-hidden', 'true');
+
+            const logo = document.createElement('img');
+            logo.className = 'ai-welcome-logo';
+            logo.src = 'background.jpeg';
+            logo.alt = '';
+            mark.appendChild(logo);
+
+            const titleGroup = document.createElement('div');
+            titleGroup.className = 'ai-welcome-title-group';
+
+            const eyebrow = document.createElement('span');
+            eyebrow.className = 'ai-welcome-eyebrow';
+            eyebrow.textContent = 'YOUR HISTORY COMPANION';
+
+            const title = document.createElement('h3');
+            title.className = 'ai-welcome-title';
+            title.textContent = 'Welcome to Synergy AI';
+
+            titleGroup.append(eyebrow, title);
+            heading.append(mark, titleGroup);
+
+            const copy = document.createElement('p');
+            copy.className = 'ai-welcome-copy';
+            copy.textContent = "Explore Maharana Pratap, Mewar, and the stories behind his legacy.";
+
+            const hint = document.createElement('span');
+            hint.className = 'ai-welcome-hint';
+            hint.textContent = 'Choose a suggested question below or ask your own.';
+
+            message.append(heading, copy, hint);
+            aiWindow.appendChild(message);
+            aiWindow.scrollTop = 0;
         };
 
         const addAiLoadingMessage = (label = 'Thinking') => {
@@ -900,10 +954,18 @@ document.addEventListener('DOMContentLoaded', function() {
             message.setAttribute('role', 'status');
 
             const name = document.createElement('strong');
-            name.textContent = 'Pratap AI';
+            name.textContent = 'Synergy AI';
 
             const loading = document.createElement('span');
             loading.className = 'ai-loading';
+
+            const orb = document.createElement('span');
+            orb.className = 'ai-thinking-orb';
+            orb.setAttribute('aria-hidden', 'true');
+
+            const orbCore = document.createElement('span');
+            orbCore.className = 'ai-thinking-orb-core';
+            orb.appendChild(orbCore);
 
             const text = document.createElement('span');
             text.textContent = label;
@@ -916,7 +978,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 dots.appendChild(document.createElement('span'));
             }
 
-            loading.appendChild(text);
+            loading.append(orb, text);
             loading.appendChild(dots);
             message.appendChild(name);
             message.appendChild(loading);
@@ -1224,8 +1286,9 @@ document.addEventListener('DOMContentLoaded', function() {
             setAiFormBusy(false);
             aiWindow.setAttribute('aria-busy', 'false');
             setAiToolsMenuOpen(false);
+            if (aiToolShell) aiToolShell.classList.remove('has-conversation');
             aiWindow.innerHTML = '';
-            addAiMessage('Pratap AI', 'Ask me anything... ', 'bot');
+            addAiWelcomeMessage();
             aiInput.value = '';
         };
 
@@ -1239,6 +1302,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            if (aiToolShell) aiToolShell.classList.add('has-conversation');
             addAiMessage('You', cleanQuestion, 'user');
             aiInput.value = '';
             const requestToken = aiRequestToken + 1;
@@ -1260,13 +1324,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 removeAiLoadingMessage(loadingMessage);
-                addAiMessage('Pratap AI', answer, 'bot', { scrollToBottom: !isAdvanced });
+                addAiMessage('Synergy AI', answer, 'bot', {
+                    scrollToBottom: !isAdvanced,
+                    disclaimer: aiResponseDisclaimer
+                });
             } catch (error) {
                 console.error('AI answer failed', error);
 
                 if (requestToken === aiRequestToken) {
                     removeAiLoadingMessage(loadingMessage);
-                    addAiMessage('Pratap AI', 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.', 'bot');
+                    addAiMessage('Synergy AI', 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.', 'bot');
                 }
             } finally {
                 if (requestToken === aiRequestToken) {
@@ -1389,7 +1456,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
         const addAiWarning = (text) => {
-            addAiMessage('Pratap AI', text, 'bot');
+            addAiMessage('Synergy AI', text, 'bot');
         };
 
         const updateAdvancedModeUi = () => {
@@ -1422,6 +1489,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (aiNewChatButton) {
             aiNewChatButton.addEventListener('click', resetAiChat);
+        }
+
+        if (aiNewChatInlineButton) {
+            aiNewChatInlineButton.addEventListener('click', resetAiChat);
         }
 
         if (aiAdvancedModeButton) {
