@@ -2709,8 +2709,8 @@ body.ai-drawer-open { overflow: hidden; }
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: #2877ff;
-    box-shadow: 0 0 0 4px rgba(49, 130, 246, 0.12);
+    background: #22c55e;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.14);
 }
 
 
@@ -4534,7 +4534,7 @@ body[data-theme="dark"] .about-card__number {
     .ai-status span {
         width: 0.45rem;
         height: 0.45rem;
-        background: #2877ff;
+        background: #22c55e;
         box-shadow: none;
     }
 
