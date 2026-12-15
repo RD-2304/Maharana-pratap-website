@@ -46,18 +46,24 @@ document.addEventListener('DOMContentLoaded', function() {
             </button>
             <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
                 <section id="ai-assistant" class="ai-assistant">
+                <button type="button" class="ai-resize-handle" role="slider" aria-label="Resize AI assistant" aria-orientation="vertical" aria-valuemin="48" aria-valuemax="94" aria-valuenow="74" aria-valuetext="74% of screen height" title="Drag or use arrow keys to resize">
+                    <span aria-hidden="true"></span>
+                </button>
                     <div class="ai-assistant-header">
                         <div>
                             <span class="section-kicker">AI Tool</span>
-                            <h2 id="ai-assistant-title">Pratap Ai</h2>
+                        <h2 id="ai-assistant-title"><span class="ai-title-desktop">Pratap Ai</span><span class="ai-title-mobile">Ask me anything</span></h2>
                         </div>
                         <div class="ai-disclaimer">
                             <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
                         </div>
-                        <button type="button" id="ai-new-chat-button" class="ai-new-chat-button"><span class="material-icons" aria-hidden="true">add</span> New Chat</button>
+                        <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">add</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
                         <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
                     </div>
-                    <div class="ai-status" aria-label="Assistant status"><span></span>Beta version</div>
+                    <div class="ai-chat-toolbar-mobile">
+                        <div class="ai-status" aria-label="Assistant status"><span></span>Beta version</div>
+                        <button type="button" class="ai-new-chat-mobile-button" aria-label="New Chat" title="New chat"><span class="material-icons" aria-hidden="true">edit</span></button>
+                    </div>
                     <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                         <div class="ai-message ai-message-bot"></div>
                     </div>
@@ -520,6 +526,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiCloseButton = document.getElementById('ai-close-button');
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
+    const aiMobileNewChatButton = document.querySelector('.ai-new-chat-mobile-button');
     const aiAdvancedModeButton = document.getElementById('ai-advanced-mode-btn');
 
     if (aiForm && aiInput && aiWindow) {
@@ -547,6 +554,70 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (aiCloseButton) {
             aiCloseButton.addEventListener('click', () => setAiDrawerOpen(false));
+        }
+
+        const aiResizeHandle = document.querySelector('.ai-resize-handle');
+        if (aiResizeHandle && aiToolShell) {
+            let resizePointerId = null;
+            let resizeStartY = 0;
+            let resizeStartHeight = 0;
+
+            const setMobilePanelHeight = height => {
+                const viewportHeight = window.innerHeight;
+                const minHeight = viewportHeight * 0.48;
+                const maxHeight = viewportHeight * 0.94;
+                const boundedHeight = Math.round(Math.min(maxHeight, Math.max(minHeight, height)));
+
+                const percentage = Math.round((boundedHeight / viewportHeight) * 100);
+                aiToolShell.style.setProperty('--ai-mobile-height', `${percentage}dvh`);
+                aiResizeHandle.setAttribute('aria-valuenow', String(percentage));
+                aiResizeHandle.setAttribute('aria-valuetext', `${percentage}% of screen height`);
+            };
+
+            aiResizeHandle.addEventListener('pointerdown', event => {
+                if (!mediaMatches('(max-width: 700px)')) return;
+
+                event.preventDefault();
+                resizePointerId = event.pointerId;
+                resizeStartY = event.clientY;
+                resizeStartHeight = aiToolShell.getBoundingClientRect().height;
+                aiResizeHandle.setPointerCapture(event.pointerId);
+            });
+
+            aiResizeHandle.addEventListener('pointermove', event => {
+                if (event.pointerId !== resizePointerId) return;
+                setMobilePanelHeight(resizeStartHeight + resizeStartY - event.clientY);
+            });
+
+            const finishResize = event => {
+                if (event.pointerId !== resizePointerId) return;
+                resizePointerId = null;
+                if (aiResizeHandle.hasPointerCapture(event.pointerId)) {
+                    aiResizeHandle.releasePointerCapture(event.pointerId);
+                }
+            };
+
+            aiResizeHandle.addEventListener('pointerup', finishResize);
+            aiResizeHandle.addEventListener('pointercancel', finishResize);
+            aiResizeHandle.addEventListener('keydown', event => {
+                if (!mediaMatches('(max-width: 700px)')) return;
+
+                const currentHeight = aiToolShell.getBoundingClientRect().height;
+                const step = window.innerHeight * 0.05;
+                if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setMobilePanelHeight(currentHeight + step);
+                } else if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setMobilePanelHeight(currentHeight - step);
+                } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    setMobilePanelHeight(window.innerHeight * 0.48);
+                } else if (event.key === 'End') {
+                    event.preventDefault();
+                    setMobilePanelHeight(window.innerHeight * 0.94);
+                }
+            });
         }
 
         document.addEventListener('keydown', event => {
@@ -1301,6 +1372,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (aiNewChatButton) {
             aiNewChatButton.addEventListener('click', resetAiChat);
+        }
+
+        if (aiMobileNewChatButton && aiNewChatButton) {
+            aiMobileNewChatButton.addEventListener('click', () => aiNewChatButton.click());
         }
 
         if (aiAdvancedModeButton) {

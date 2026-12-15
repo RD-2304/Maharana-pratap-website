@@ -415,22 +415,30 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
         </section>
         <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
         <section id="ai-assistant" class="ai-assistant">
+            <button type="button" class="ai-resize-handle" role="slider" aria-label="Resize AI assistant" aria-orientation="vertical" aria-valuemin="48" aria-valuemax="94" aria-valuenow="74" aria-valuetext="74% of screen height" title="Drag or use arrow keys to resize">
+                <span aria-hidden="true"></span>
+            </button>
             <div class="ai-assistant-header">
                 <div>
                     <span class="section-kicker">AI Tool</span>
-                    <h2 id="ai-assistant-title"> Pratap Ai </h2>
+                    <h2 id="ai-assistant-title"><span class="ai-title-desktop">Pratap Ai</span><span class="ai-title-mobile">Ask me anything</span></h2>
                 </div>
                 <!-- Disclaimer Bar -->
 <div class="ai-disclaimer">
     <p class="scroll-text"> <strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses.  Please verify important information independently.</p>
 </div>
-                <button type="button" id="ai-new-chat-button" class="ai-new-chat-button"><span class="material-icons" aria-hidden="true">add</span> New Chat</button>
+                <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">add</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
                 <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
             </div>
-            <div class="ai-status" aria-label="Assistant status">
+            <div class="ai-chat-toolbar-mobile">
+                <div class="ai-status" aria-label="Assistant status">
                     <span></span>
                     Beta version
                 </div>
+                <button type="button" class="ai-new-chat-mobile-button" aria-label="New Chat" title="New chat">
+                    <span class="material-icons" aria-hidden="true">edit</span>
+                </button>
+            </div>
                 <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                 <div class="ai-message ai-message-bot">
             
