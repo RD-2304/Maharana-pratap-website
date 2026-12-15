@@ -423,11 +423,6 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                     <span class="section-kicker">AI Tool</span>
                     <h2 id="ai-assistant-title"><span class="ai-title-desktop">Pratap Ai</span><span ></span>
                 </div>
-                <!-- Disclaimer Bar -->
-<div class="ai-disclaimer">
-    <p class="scroll-text"> <strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses.  Please verify important information independently.</p>
-</div>
-                <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">add</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
                 <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
             </div>
             <div class="ai-chat-toolbar-mobile">
@@ -435,9 +430,13 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                     <span></span>
                     Beta version
                 </div>
-                <button type="button" class="ai-new-chat-mobile-button" aria-label="New Chat" title="New chat">
-                    <span class="material-icons" aria-hidden="true">edit</span>
+                <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat" title="New chat">
+                    <span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span>
+                    <span class="ai-new-chat-label">New Chat</span>
                 </button>
+            </div>
+            <div class="ai-disclaimer">
+                <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
             </div>
                 <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                 <div class="ai-message ai-message-bot">
@@ -458,8 +457,9 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                  <button type="button" class="ai-prompt" data-question="Who was Rawat Jhala in the Haldighati tradition?">Rawat Jhala</button> -->
                 <button type="button" class="ai-prompt" data-question="Tell me about Ajabde Bai Punwar and Maharana Pratap's family.">Family</button>
                 <button type="button" class="ai-prompt" data-question="Why did Maharana Pratap refuse to submit to Akbar?">Refusal to Akbar</button>
-                <button type="button" class="ai-prompt" data-question="How did Bhamashah and the Bhil allies help Maharana Pratap?">Bhamashah & Allies</button>
                 </div>
+                <!--<button type="button" class="ai-prompt" data-question="How did Bhamashah and the Bhil allies help Maharana Pratap?">Bhamashah & Allies</button>
+                </div> -->
                <!---<button type="button" class="ai-prompt" data-question="How did Maharana Pratap die and what happened after?">Death & Aftermath</button>
                 <button type="button" class="ai-prompt" data-question="What is Maharana Pratap's legacy and why is Maharana Pratap Jayanti celebrated?">Legacy & Jayanti</button>
                 <button type="button" class="ai-prompt" data-question="Give me a timeline of Maharana Pratap's key life events and dates.">Timeline</button>
@@ -472,6 +472,37 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
     </label>
 
     <div class="ai-input-wrapper">
+        <button
+            type="button"
+            id="ai-add-chat-button"
+            class="search-icon-btn ai-add-chat-button"
+            title="More AI tools"
+            aria-label="Open AI tools"
+            aria-expanded="false"
+            aria-controls="ai-tools-menu"
+        >
+            <span class="material-icons" aria-hidden="true">add</span>
+        </button>
+        <div id="ai-tools-menu" class="ai-tools-menu" role="group" aria-label="AI tools" hidden>
+            <button type="button" class="ai-tools-menu-item" data-ai-action="images">
+                <span class="material-icons" aria-hidden="true">image</span>
+                <span>Upload images</span>
+            </button>
+            <button type="button" class="ai-tools-menu-item" data-ai-action="files">
+                <span class="material-icons" aria-hidden="true">attach_file</span>
+                <span>Upload files</span>
+            </button>
+            <button type="button" class="ai-tools-menu-item" data-ai-action="camera">
+                <span class="material-icons" aria-hidden="true">photo_camera</span>
+                <span>Take photo</span>
+            </button>
+            <button type="button" id="ai-advanced-mode-btn" class="ai-tools-menu-item ai-advanced-mode-btn" aria-label="Think harder" aria-pressed="false">
+                <span class="material-icons" aria-hidden="true">psychology</span>
+                <span>Think harder</span>
+                <span class="material-icons ai-tools-menu-check" aria-hidden="true"></span>
+            </button>
+            <p class="ai-tools-menu-note">Image uploads, file uploads, and camera are coming soon.</p>
+        </div>
 
         <input
             type="text"
@@ -495,36 +526,9 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
         </span>
     </button>
 
-    <!-- Camera -->
-    <button
-        type="button"
-        id="camera-btn"
-        class="search-icon-btn"
-        title="Camera search"
-    >
-        <span class="material-icons">
-            photo_camera
-        </span>
-    </button>
-
-    <!-- Advanced Mode -->
-    <button
-        type="button"
-        id="ai-advanced-mode-btn"
-        class="search-icon-btn ai-advanced-mode-btn"
-        title="Advanced mode"
-        aria-label="Advanced mode"
-        aria-pressed="false"
-    >
-        <span class="material-icons">
-            tune
-        </span>
-    </button>
-
 </div>
 
     </div>
-    <button type="submit">Ask AI</button>
 </form>
 </section>
 </section>

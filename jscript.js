@@ -54,15 +54,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             <span class="section-kicker">AI Tool</span>
                         <h2 id="ai-assistant-title"><span class="ai-title-desktop">Pratap Ai</span><span class="ai-title-mobile">Ask me anything</span></h2>
                         </div>
-                        <div class="ai-disclaimer">
-                            <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
-                        </div>
-                        <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">add</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
                         <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
                     </div>
                     <div class="ai-chat-toolbar-mobile">
                         <div class="ai-status" aria-label="Assistant status"><span></span>Beta version</div>
-                        <button type="button" class="ai-new-chat-mobile-button" aria-label="New Chat" title="New chat"><span class="material-icons" aria-hidden="true">edit</span></button>
+                        <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat" title="New chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">add</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
+                    </div>
+                    <div class="ai-disclaimer">
+                        <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
                     </div>
                     <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                         <div class="ai-message ai-message-bot"></div>
@@ -88,14 +87,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     <form id="ai-question-form" class="ai-question-form" novalidate>
                         <label class="sr-only" for="ai-question-input">Ask Pratap AI</label>
                         <div class="ai-input-wrapper">
+                            <button type="button" id="ai-add-chat-button" class="search-icon-btn ai-add-chat-button" title="More AI tools" aria-label="Open AI tools" aria-expanded="false" aria-controls="ai-tools-menu"><span class="material-icons" aria-hidden="true">add</span></button>
+                            <div id="ai-tools-menu" class="ai-tools-menu" role="group" aria-label="AI tools" hidden>
+                                <button type="button" class="ai-tools-menu-item" data-ai-action="images"><span class="material-icons" aria-hidden="true">image</span><span>Upload images</span></button>
+                                <button type="button" class="ai-tools-menu-item" data-ai-action="files"><span class="material-icons" aria-hidden="true">attach_file</span><span>Upload files</span></button>
+                                <button type="button" class="ai-tools-menu-item" data-ai-action="camera"><span class="material-icons" aria-hidden="true">photo_camera</span><span>Take photo</span></button>
+                                <button type="button" id="ai-advanced-mode-btn" class="ai-tools-menu-item ai-advanced-mode-btn" aria-label="Think harder" aria-pressed="false"><span class="material-icons" aria-hidden="true">psychology</span><span>Think harder</span><span class="material-icons ai-tools-menu-check" aria-hidden="true"></span></button>
+                                <p class="ai-tools-menu-note">Image uploads, file uploads, and camera are coming soon.</p>
+                            </div>
                             <input type="text" id="ai-question-input" name="q" placeholder="Ask Anything" autocomplete="off">
                             <div class="ai-input-icons">
                                 <button type="button" id="voice-search-btn" class="search-icon-btn" title="Voice search"><span class="material-icons">mic</span></button>
-                                <button type="button" id="camera-btn" class="search-icon-btn" title="Camera search"><span class="material-icons">photo_camera</span></button>
-                                <button type="button" id="ai-advanced-mode-btn" class="search-icon-btn ai-advanced-mode-btn" title="Advanced mode" aria-label="Advanced mode" aria-pressed="false"><span class="material-icons">tune</span></button>
                             </div>
                         </div>
-                        <button type="submit">Ask AI</button>
                     </form>
                 </section>
             </section>
@@ -526,10 +530,55 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiCloseButton = document.getElementById('ai-close-button');
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
-    const aiMobileNewChatButton = document.querySelector('.ai-new-chat-mobile-button');
+    const aiAddChatButton = document.getElementById('ai-add-chat-button');
+    const aiToolsMenu = document.getElementById('ai-tools-menu');
+    const aiInputWrapper = aiForm && aiForm.querySelector('.ai-input-wrapper');
     const aiAdvancedModeButton = document.getElementById('ai-advanced-mode-btn');
 
     if (aiForm && aiInput && aiWindow) {
+        const setAiToolsMenuOpen = isOpen => {
+            if (!aiToolsMenu || !aiAddChatButton) return;
+
+            aiToolsMenu.hidden = !isOpen;
+            aiAddChatButton.setAttribute('aria-expanded', String(isOpen));
+            aiAddChatButton.setAttribute('aria-label', isOpen ? 'Close AI tools' : 'Open AI tools');
+            aiAddChatButton.title = isOpen ? 'Close AI tools' : 'More AI tools';
+            const icon = aiAddChatButton.querySelector('.material-icons');
+            if (icon) icon.textContent = isOpen ? 'close' : 'add';
+        };
+
+        if (aiAddChatButton) {
+            aiAddChatButton.addEventListener('click', () => {
+                setAiToolsMenuOpen(Boolean(aiToolsMenu && aiToolsMenu.hidden));
+            });
+        }
+
+        if (aiToolsMenu) {
+            aiToolsMenu.addEventListener('click', event => {
+                const actionButton = event.target instanceof Element
+                    ? event.target.closest('[data-ai-action]')
+                    : null;
+                if (!actionButton) return;
+
+                const comingSoonMessages = {
+                    images: 'Image upload feature coming soon! You will be able to search using images.',
+                    files: 'File upload feature coming soon! You will be able to search using files.',
+                    camera: 'Camera search feature coming soon! You will be able to search using images.'
+                };
+                const message = comingSoonMessages[actionButton.dataset.aiAction];
+                if (!message) return;
+
+                setAiToolsMenuOpen(false);
+                window.alert(message);
+            });
+        }
+
+        document.addEventListener('pointerdown', event => {
+            if (aiInputWrapper && !aiInputWrapper.contains(event.target)) {
+                setAiToolsMenuOpen(false);
+            }
+        });
+
         const setAiDrawerOpen = (isOpen) => {
             if (!aiToolShell || !aiLauncher) return;
 
@@ -621,12 +670,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && aiToolsMenu && !aiToolsMenu.hidden) {
+                setAiToolsMenuOpen(false);
+                aiAddChatButton.focus();
+                return;
+            }
+
             if (event.key === 'Escape' && aiToolShell && aiToolShell.classList.contains('is-open')) {
                 setAiDrawerOpen(false);
             }
         });
 
-        const aiSubmitButton = aiForm.querySelector('button[type="submit"]');
         let advancedModeEnabled = safeStorageGet('pratapAiAdvancedMode') === 'true';
         let aiRequestToken = 0;
 
@@ -882,10 +936,6 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         const setAiFormBusy = (isBusy) => {
-            if (aiSubmitButton) {
-                aiSubmitButton.disabled = isBusy;
-            }
-
             aiForm.classList.toggle('is-loading', isBusy);
         };
 
@@ -1173,6 +1223,7 @@ document.addEventListener('DOMContentLoaded', function() {
             aiRequestToken += 1;
             setAiFormBusy(false);
             aiWindow.setAttribute('aria-busy', 'false');
+            setAiToolsMenuOpen(false);
             aiWindow.innerHTML = '';
             addAiMessage('Pratap AI', 'Ask me anything... ', 'bot');
             aiInput.value = '';
@@ -1347,15 +1398,14 @@ document.addEventListener('DOMContentLoaded', function() {
             if (aiAdvancedModeButton) {
                 aiAdvancedModeButton.classList.toggle('is-active', advancedModeEnabled);
                 aiAdvancedModeButton.setAttribute('aria-pressed', String(advancedModeEnabled));
-                aiAdvancedModeButton.title = advancedModeEnabled ? 'Advanced mode on' : 'Advanced mode';
-                aiAdvancedModeButton.setAttribute('aria-label', advancedModeEnabled ? 'Turn off advanced mode' : 'Turn on advanced mode');
+                aiAdvancedModeButton.title = advancedModeEnabled ? 'Think harder is on' : 'Think harder';
+                aiAdvancedModeButton.setAttribute('aria-label', 'Think harder');
+                const check = aiAdvancedModeButton.querySelector('.ai-tools-menu-check');
+                if (check) check.textContent = advancedModeEnabled ? 'check' : '';
             }
 
             aiInput.placeholder = advancedModeEnabled ? 'Search Deeply... ' : 'Type Anything..';
 
-            if (aiSubmitButton) {
-                aiSubmitButton.textContent = advancedModeEnabled ? 'Advanced Search' : 'Ask AI';
-            }
         };
 
         aiForm.addEventListener('submit', event => {
@@ -1374,10 +1424,6 @@ document.addEventListener('DOMContentLoaded', function() {
             aiNewChatButton.addEventListener('click', resetAiChat);
         }
 
-        if (aiMobileNewChatButton && aiNewChatButton) {
-            aiMobileNewChatButton.addEventListener('click', () => aiNewChatButton.click());
-        }
-
         if (aiAdvancedModeButton) {
             aiAdvancedModeButton.addEventListener('click', event => {
                 event.preventDefault();
@@ -1389,7 +1435,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Voice search functionality
         const voiceSearchBtn = document.getElementById('voice-search-btn');
-        const cameraBtn = document.getElementById('camera-btn');
 
         if (voiceSearchBtn) {
             voiceSearchBtn.addEventListener('click', event => {
@@ -1406,13 +1451,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 recognition.continuous = false;
                 recognition.interimResults = false;
 
-                voiceSearchBtn.style.color = '#8b0000';
-                voiceSearchBtn.style.backgroundColor = 'rgba(139, 0, 0, 0.2)';
                 voiceSearchBtn.disabled = true;
-
-                recognition.onstart = () => {
-                    voiceSearchBtn.style.backgroundColor = 'rgba(255, 0, 0, 0.2)';
-                };
 
                 recognition.onresult = event => {
                     let transcript = '';
@@ -1431,29 +1470,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     }
 
-                    voiceSearchBtn.style.backgroundColor = '';
                     voiceSearchBtn.disabled = false;
                 };
 
                 recognition.onerror = event => {
                     console.error('Speech recognition error', event.error);
-                    voiceSearchBtn.style.backgroundColor = '';
                     voiceSearchBtn.disabled = false;
                 };
 
                 recognition.onend = () => {
-                    voiceSearchBtn.style.backgroundColor = '';
                     voiceSearchBtn.disabled = false;
                 };
 
                 recognition.start();
-            });
-        }
-
-        if (cameraBtn) {
-            cameraBtn.addEventListener('click', event => {
-                event.preventDefault();
-                alert('Camera search feature coming soon! You will be able to search using images.');
             });
         }
 
