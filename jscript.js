@@ -28,6 +28,74 @@ function mediaMatches(query) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    if (!document.getElementById('ai-launcher')) {
+        const materialIcons = document.createElement('link');
+        materialIcons.rel = 'stylesheet';
+        materialIcons.href = 'https://fonts.googleapis.com/icon?family=Material+Icons';
+        document.head.appendChild(materialIcons);
+
+        document.body.insertAdjacentHTML('beforeend', `
+            <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open AI assistant" title="Open AI assistant">
+                <span class="ai-launcher-orb" aria-hidden="true">
+                    <span class="ai-launcher-core">AI</span>
+                    <span class="ai-launcher-ring ai-launcher-ring-one"></span>
+                    <span class="ai-launcher-ring ai-launcher-ring-two"></span>
+                    <span class="ai-launcher-star ai-launcher-star-one"></span>
+                    <span class="ai-launcher-star ai-launcher-star-two"></span>
+                </span>
+            </button>
+            <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
+                <section id="ai-assistant" class="ai-assistant">
+                    <div class="ai-assistant-header">
+                        <div>
+                            <span class="section-kicker">AI Tool</span>
+                            <h2 id="ai-assistant-title">Pratap Ai</h2>
+                        </div>
+                        <div class="ai-disclaimer">
+                            <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
+                        </div>
+                        <button type="button" id="ai-new-chat-button" class="ai-new-chat-button"><span class="material-icons" aria-hidden="true">add</span> New Chat</button>
+                        <button type="button" id="ai-close-button" class="ai-close-button" aria-label="Close AI assistant" title="Close AI assistant"><span class="material-icons" aria-hidden="true">close</span></button>
+                    </div>
+                    <div class="ai-status" aria-label="Assistant status"><span></span>Beta version</div>
+                    <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
+                        <div class="ai-message ai-message-bot"></div>
+                    </div>
+                    <div class="ai-prompts-heading">
+                        <span>Start with a topic</span>
+                        <span class="ai-prompts-hint">Curated questions</span>
+                    </div>
+                    <div class="ai-prompts" aria-label="Suggested questions">
+                        <button type="button" class="ai-prompt" data-question="Who was Maharana Pratap?">Who was Maharana Pratap?</button>
+                        <button type="button" class="ai-prompt" data-question="What happened in the Battle of Haldighati?">Battle of Haldighati</button>
+                        <button type="button" class="ai-prompt" data-question="Tell me about Chetak and the escape after Haldighati.">Chetak &amp; Escape</button>
+                        <button type="button" class="ai-prompt" data-question="What was Maharana Pratap's strategy after Haldighati?">Guerrilla Strategy</button>
+                        <button type="button" class="ai-prompt" data-question="Explain Maharana Pratap's hill fortress at Chavand / Aravalli base.">Chavand &amp; Aravalli</button>
+                        <button type="button" class="ai-prompt" data-question="Who was Rawat Jhala in the Haldighati tradition?">Rawat Jhala</button>
+                        <button type="button" class="ai-prompt" data-question="Tell me about Ajabde Bai Punwar and Maharana Pratap's family.">Family</button>
+                        <button type="button" class="ai-prompt" data-question="Why did Maharana Pratap refuse to submit to Akbar?">Refusal to Akbar</button>
+                        <button type="button" class="ai-prompt" data-question="How did Bhamashah and the Bhil allies help Maharana Pratap?">Bhamashah &amp; Allies</button>
+                        <button type="button" class="ai-prompt" data-question="How did Maharana Pratap die and what happened after?">Death &amp; Aftermath</button>
+                        <button type="button" class="ai-prompt" data-question="What is Maharana Pratap's legacy and why is Maharana Pratap Jayanti celebrated?">Legacy &amp; Jayanti</button>
+                        <button type="button" class="ai-prompt" data-question="Give me a timeline of Maharana Pratap's key life events and dates.">Timeline</button>
+                    </div>
+                    <form id="ai-question-form" class="ai-question-form" novalidate>
+                        <label class="sr-only" for="ai-question-input">Ask Pratap AI</label>
+                        <div class="ai-input-wrapper">
+                            <input type="text" id="ai-question-input" name="q" placeholder="Ask Anything" autocomplete="off">
+                            <div class="ai-input-icons">
+                                <button type="button" id="voice-search-btn" class="search-icon-btn" title="Voice search"><span class="material-icons">mic</span></button>
+                                <button type="button" id="camera-btn" class="search-icon-btn" title="Camera search"><span class="material-icons">photo_camera</span></button>
+                                <button type="button" id="ai-advanced-mode-btn" class="search-icon-btn ai-advanced-mode-btn" title="Advanced mode" aria-label="Advanced mode" aria-pressed="false"><span class="material-icons">tune</span></button>
+                            </div>
+                        </div>
+                        <button type="submit">Ask AI</button>
+                    </form>
+                </section>
+            </section>
+        `);
+    }
+
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
 
