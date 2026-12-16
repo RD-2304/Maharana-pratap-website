@@ -2569,12 +2569,24 @@ body.ai-drawer-open { overflow: hidden; }
     50% { box-shadow: 0 0 16px rgba(49, 216, 255, 0.62); }
 }
 
+@keyframes ai-status-blink {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.75);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ai-tool-shell::before,
     .ai-launcher-logo,
     .ai-launcher::before,
     .ai-brand-mark::before,
     .ai-brand-logo,
+    .ai-status span,
     .ai-thinking-orb::before,
     .ai-thinking-orb-core,
     .ai-loading-dots span,
@@ -2690,8 +2702,8 @@ body.ai-drawer-open { overflow: hidden; }
     flex: 0 0 auto;
     padding: 0.5rem 0.75rem;
     border-radius: 999px;
-    background: #eef5ff;
-    color: #315a8a;
+    background: #eaf7ef;
+    color: #276749;
     font-size: 0.82rem;
     font-weight: 700;
     line-height: 1;
@@ -2709,8 +2721,9 @@ body.ai-drawer-open { overflow: hidden; }
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: #2877ff;
-    box-shadow: 0 0 0 4px rgba(49, 130, 246, 0.12);
+    background: #22a85a;
+    box-shadow: 0 0 0 4px rgba(34, 168, 90, 0.12);
+    animation: ai-status-blink 1.2s ease-in-out infinite;
 }
 
 
@@ -4526,15 +4539,15 @@ body[data-theme="dark"] .about-card__number {
         min-height: 28px;
         align-self: flex-start;
         padding: 0.35rem 0.6rem;
-        background: #eef5ff;
-        color: #315a8a;
+        background: #eaf7ef;
+        color: #276749;
         font-size: 0.7rem;
     }
 
     .ai-status span {
         width: 0.45rem;
         height: 0.45rem;
-        background: #2877ff;
+        background: #22a85a;
         box-shadow: none;
     }
 
