@@ -31,7 +31,7 @@ This is a comprehensive website dedicated to Maharana Pratap, the legendary Rajp
 
 ## How to Run
 
-Open `index.html` in a web browser.
+Serve the site through a local HTTP server (for example, the VS Code Live Server extension) and open its `http://localhost` address. YouTube may block embedded playback when `index.html` is opened directly as a `file://` page; use the featured video's YouTube link as a fallback.
 
 For publishing and privacy guidance, see [SECURITY.md](SECURITY.md).
 

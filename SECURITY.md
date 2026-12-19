@@ -3,6 +3,7 @@
 ## Recent Security Improvements (2026)
 
 - **Content Security Policy Hardening**: Removed the unused external meeting integration and unnecessary form action targets. The policy allows only the external services the site currently uses: Google Fonts/Material Icons, Wikipedia API, and the linked YouTube page.
+- **Privacy-Enhanced Video Embed**: The homepage allows frames from `https://www.youtube-nocookie.com` for its featured YouTube video; other pages do not need this frame source.
 - **Clickjacking Protection**: Added `frame-ancestors 'none'` directive to prevent the site from being embedded in frames on other domains.
 - **MIME Type Sniffing Prevention**: Added `X-Content-Type-Options: nosniff` meta tag to prevent browsers from MIME-sniffing responses.
 - **Browser Compatibility**: Added `X-UA-Compatible: IE=edge` meta tag to ensure consistent rendering in Internet Explorer.
@@ -26,7 +27,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
 Referrer-Policy: no-referrer
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' https://en.wikipedia.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' https://en.wikipedia.org; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 Permissions-Policy: geolocation=(), payment=(), usb=()
 ```
 
