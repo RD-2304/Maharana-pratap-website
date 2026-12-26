@@ -5490,3 +5490,191 @@ body[data-theme="dark"] .ai-tool-shell .ai-chat-toolbar-mobile .ai-new-chat-butt
     background: rgba(173, 151, 255, 0.14);
     color: #fff;
 }
+
+.ai-chat-toolbar-mobile .ai-history-toggle {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0 0.75rem;
+    border: 1px solid rgba(165, 140, 255, 0.2);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    color: #c7c5d7;
+    font: 600 0.78rem "DM Sans", sans-serif;
+    cursor: pointer;
+}
+
+.ai-chat-toolbar-mobile .ai-history-toggle:hover,
+.ai-chat-toolbar-mobile .ai-history-toggle:focus-visible,
+.ai-chat-toolbar-mobile .ai-history-toggle.is-active {
+    border-color: rgba(173, 151, 255, 0.48);
+    background: rgba(173, 151, 255, 0.14);
+    color: #fff;
+}
+
+.ai-history-toggle .material-icons {
+    font-size: 1rem;
+}
+
+.ai-history-panel {
+    position: absolute;
+    z-index: 6;
+    top: 8.4rem;
+    bottom: 5.8rem;
+    left: clamp(0.75rem, 2vw, 1.25rem);
+    display: flex;
+    width: min(290px, calc(100% - 1.5rem));
+    min-height: 0;
+    flex-direction: column;
+    padding: 1rem;
+    border: 1px solid rgba(207, 209, 240, 0.14);
+    border-radius: 16px;
+    background: #111321;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+}
+
+.ai-history-panel[hidden] {
+    display: none !important;
+}
+
+.ai-history-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid rgba(207, 209, 240, 0.1);
+}
+
+.ai-history-header h3 {
+    margin: 0;
+    color: #f4f3fb;
+    font: 600 0.9rem "Manrope", sans-serif;
+}
+
+.ai-history-header p {
+    margin: 0.25rem 0 0;
+    color: #898da2;
+    font-size: 0.7rem;
+}
+
+.ai-history-close,
+.ai-history-delete {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #898da2;
+    cursor: pointer;
+}
+
+.ai-history-close {
+    width: 32px;
+    height: 32px;
+    margin: -0.25rem -0.25rem 0 0;
+}
+
+.ai-history-close:hover,
+.ai-history-delete:hover,
+.ai-history-close:focus-visible,
+.ai-history-delete:focus-visible {
+    background: rgba(173, 151, 255, 0.12);
+    color: #f4f3fb;
+}
+
+.ai-history-list {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.35rem;
+    overflow-y: auto;
+    padding-top: 0.7rem;
+}
+
+.ai-history-item {
+    display: flex;
+    align-items: stretch;
+    gap: 0.2rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+}
+
+.ai-history-item.is-current {
+    border-color: rgba(173, 151, 255, 0.24);
+    background: rgba(173, 151, 255, 0.08);
+}
+
+.ai-history-open {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.65rem 0.4rem 0.65rem 0.65rem;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #d9d8e5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ai-history-open:hover,
+.ai-history-open:focus-visible {
+    color: #fff;
+    outline: none;
+}
+
+.ai-history-title {
+    overflow: hidden;
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ai-history-date {
+    color: #898da2;
+    font-size: 0.66rem;
+}
+
+.ai-history-delete {
+    width: 34px;
+    margin: 0.25rem 0.25rem 0.25rem 0;
+}
+
+.ai-history-delete .material-icons,
+.ai-history-close .material-icons {
+    font-size: 1.05rem;
+}
+
+.ai-history-empty {
+    margin: auto 0;
+    padding: 1rem 0.4rem;
+    color: #898da2;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+@media (max-width: 420px) {
+    .ai-history-panel {
+        top: 8.8rem;
+        bottom: 5.5rem;
+        left: 0.6rem;
+        width: min(270px, calc(100% - 1.2rem));
+        padding: 0.8rem;
+    }
+
+    .ai-chat-toolbar-mobile .ai-history-toggle {
+        min-height: 34px;
+        gap: 0.25rem;
+        padding: 0 0.5rem;
+        font-size: 0.7rem;
+    }
+}

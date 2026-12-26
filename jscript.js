@@ -70,8 +70,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     <div class="ai-chat-toolbar-mobile">
                         <div class="ai-status" aria-label="Assistant status"><span></span>Beta version</div>
+                        <button type="button" id="ai-history-toggle" class="ai-history-toggle" aria-label="Open chat history" title="Chat history" aria-expanded="false" aria-controls="ai-history-panel"><span class="material-icons" aria-hidden="true">history</span><span>History</span></button>
                         <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat" title="New chat"><span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">edit</span><span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span><span class="ai-new-chat-label">New Chat</span></button>
                     </div>
+                    <aside id="ai-history-panel" class="ai-history-panel" aria-label="Chat history" hidden>
+                        <div class="ai-history-header">
+                            <div><h3>Chat history</h3><p>Saved on this device</p></div>
+                            <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history"><span class="material-icons" aria-hidden="true">close</span></button>
+                        </div>
+                        <div id="ai-history-list" class="ai-history-list" aria-label="Saved conversations"></div>
+                    </aside>
                     <div class="ai-disclaimer">
                         <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
                     </div>
@@ -544,6 +552,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
     const aiNewChatInlineButton = document.getElementById('ai-new-chat-inline-button');
+    const aiHistoryToggle = document.getElementById('ai-history-toggle');
+    const aiHistoryPanel = document.getElementById('ai-history-panel');
+    const aiHistoryClose = document.getElementById('ai-history-close');
+    const aiHistoryList = document.getElementById('ai-history-list');
     const aiAddChatButton = document.getElementById('ai-add-chat-button');
     const aiToolsMenu = document.getElementById('ai-tools-menu');
     const aiInputWrapper = aiForm && aiForm.querySelector('.ai-input-wrapper');
@@ -593,6 +605,16 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
+        const setAiHistoryOpen = isOpen => {
+            if (!aiHistoryPanel || !aiHistoryToggle) return;
+            aiHistoryPanel.hidden = !isOpen;
+            aiHistoryToggle.setAttribute('aria-expanded', String(isOpen));
+            aiHistoryToggle.setAttribute('aria-label', isOpen ? 'Close chat history' : 'Open chat history');
+            aiHistoryToggle.classList.toggle('is-active', isOpen);
+        };
+
+        setAiHistoryOpen(false);
+
         const setAiDrawerOpen = (isOpen) => {
             if (!aiToolShell || !aiLauncher) return;
 
@@ -601,6 +623,7 @@ document.addEventListener('DOMContentLoaded', function() {
             aiLauncher.setAttribute('aria-expanded', String(isOpen));
             document.body.classList.toggle('ai-drawer-open', isOpen);
 
+            setAiHistoryOpen(false);
             if (isOpen) {
                 window.setTimeout(() => aiInput.focus(), 260);
             } else {
@@ -697,6 +720,127 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let advancedModeEnabled = safeStorageGet('pratapAiAdvancedMode') === 'true';
         let aiRequestToken = 0;
+        const aiHistoryStorageKey = 'pratapAiChatHistoryV1';
+        const aiHistoryLimit = 40;
+        let aiConversations = [];
+        let currentConversationId = null;
+
+        const loadAiConversations = () => {
+            const storedHistory = safeStorageGet(aiHistoryStorageKey);
+            if (!storedHistory) return [];
+
+            try {
+                const parsedHistory = JSON.parse(storedHistory);
+                if (!Array.isArray(parsedHistory)) return [];
+
+                return parsedHistory
+                    .filter(conversation =>
+                        conversation &&
+                        typeof conversation.id === 'string' &&
+                        typeof conversation.title === 'string' &&
+                        Array.isArray(conversation.messages)
+                    )
+                    .map(conversation => {
+                        const updatedAt = Number(conversation.updatedAt);
+                        return {
+                            id: conversation.id,
+                            title: conversation.title,
+                            updatedAt: Number.isFinite(updatedAt) && updatedAt >= 0 && updatedAt <= 8640000000000000
+                                ? updatedAt
+                                : Date.now(),
+                            messages: conversation.messages
+                                .filter(message =>
+                                    message &&
+                                    (message.role === 'user' || message.role === 'bot') &&
+                                    typeof message.content === 'string'
+                                )
+                                .map(message => ({
+                                    role: message.role,
+                                    content: message.content,
+                                    disclaimer: typeof message.disclaimer === 'string' ? message.disclaimer : ''
+                                }))
+                        };
+                    })
+                    .filter(conversation => conversation.messages.length > 0)
+                    .sort((first, second) => second.updatedAt - first.updatedAt)
+                    .slice(0, aiHistoryLimit);
+            } catch (error) {
+                console.error('Unable to read AI chat history', error);
+                return [];
+            }
+        };
+
+        const saveAiConversations = () => {
+            try {
+                window.localStorage.setItem(aiHistoryStorageKey, JSON.stringify(aiConversations));
+            } catch (error) {
+                console.error('Unable to save AI chat history', error);
+            }
+        };
+
+        const renderAiHistory = () => {
+            if (!aiHistoryList) return;
+            aiHistoryList.replaceChildren();
+
+            if (aiConversations.length === 0) {
+                const emptyState = document.createElement('p');
+                emptyState.className = 'ai-history-empty';
+                emptyState.textContent = 'Your conversations will appear here.';
+                aiHistoryList.appendChild(emptyState);
+                return;
+            }
+
+            aiConversations.forEach(conversation => {
+                const item = document.createElement('div');
+                item.className = 'ai-history-item';
+                item.classList.toggle('is-current', conversation.id === currentConversationId);
+
+                const openButton = document.createElement('button');
+                openButton.type = 'button';
+                openButton.className = 'ai-history-open';
+                openButton.dataset.aiHistoryId = conversation.id;
+                openButton.setAttribute('aria-current', String(conversation.id === currentConversationId));
+
+                const title = document.createElement('span');
+                title.className = 'ai-history-title';
+                title.textContent = conversation.title;
+
+                const date = document.createElement('span');
+                date.className = 'ai-history-date';
+                date.textContent = new Intl.DateTimeFormat(undefined, {
+                    month: 'short',
+                    day: 'numeric'
+                }).format(conversation.updatedAt);
+                openButton.append(title, date);
+
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.className = 'ai-history-delete';
+                deleteButton.dataset.aiHistoryDelete = conversation.id;
+                deleteButton.setAttribute('aria-label', `Delete conversation: ${conversation.title}`);
+                deleteButton.title = 'Delete conversation';
+                const deleteIcon = document.createElement('span');
+                deleteIcon.className = 'material-icons';
+                deleteIcon.setAttribute('aria-hidden', 'true');
+                deleteIcon.textContent = 'delete_outline';
+                deleteButton.appendChild(deleteIcon);
+
+                item.append(openButton, deleteButton);
+                aiHistoryList.appendChild(item);
+            });
+        };
+
+        const persistAiMessage = (role, content, disclaimer = '') => {
+            const conversation = aiConversations.find(item => item.id === currentConversationId);
+            if (!conversation) return;
+
+            conversation.messages.push({ role, content, disclaimer });
+            conversation.updatedAt = Date.now();
+            aiConversations.sort((first, second) => second.updatedAt - first.updatedAt);
+            aiConversations = aiConversations.slice(0, aiHistoryLimit);
+            saveAiConversations();
+            renderAiHistory();
+        };
 
         const aiAnswers = [
             {
@@ -1068,6 +1212,52 @@ document.addEventListener('DOMContentLoaded', function() {
             window.setTimeout(resolve, milliseconds);
         });
 
+        const createAiConversation = question => {
+            const id = typeof window.crypto?.randomUUID === 'function'
+                ? window.crypto.randomUUID()
+                : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+            const title = question.length > 48 ? `${question.slice(0, 45).trim()}...` : question;
+            const conversation = { id, title, updatedAt: Date.now(), messages: [] };
+            aiConversations.unshift(conversation);
+            aiConversations = aiConversations.slice(0, aiHistoryLimit);
+            currentConversationId = id;
+            saveAiConversations();
+            renderAiHistory();
+        };
+
+        const openAiConversation = id => {
+            const conversation = aiConversations.find(item => item.id === id);
+            if (!conversation) return;
+
+            aiRequestToken += 1;
+            setAiFormBusy(false);
+            aiWindow.setAttribute('aria-busy', 'false');
+            setAiToolsMenuOpen(false);
+            setAiHistoryOpen(false);
+            currentConversationId = id;
+            aiWindow.replaceChildren();
+            if (aiToolShell) aiToolShell.classList.add('has-conversation');
+
+            conversation.messages.forEach(message => {
+                addAiMessage(
+                    message.role === 'user' ? 'You' : 'Synergy AI',
+                    message.content,
+                    message.role,
+                    message.disclaimer ? { disclaimer: message.disclaimer } : {}
+                );
+            });
+            renderAiHistory();
+        };
+
+        const deleteAiConversation = id => {
+            aiConversations = aiConversations.filter(conversation => conversation.id !== id);
+            if (currentConversationId === id) {
+                resetAiChat();
+            }
+            saveAiConversations();
+            renderAiHistory();
+        };
+
         const scoreKeywordList = (normalizedQuestion, keywords) => {
             return keywords.reduce((total, keyword) => {
                 const normalizedKeyword = keyword.toLowerCase();
@@ -1349,10 +1539,13 @@ document.addEventListener('DOMContentLoaded', function() {
             setAiFormBusy(false);
             aiWindow.setAttribute('aria-busy', 'false');
             setAiToolsMenuOpen(false);
+            setAiHistoryOpen(false);
+            currentConversationId = null;
             if (aiToolShell) aiToolShell.classList.remove('has-conversation');
             aiWindow.innerHTML = '';
             addAiWelcomeMessage();
             aiInput.value = '';
+            renderAiHistory();
         };
 
         const askAi = async (question) => {
@@ -1365,10 +1558,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            if (!currentConversationId) {
+                createAiConversation(cleanQuestion);
+            }
             if (aiToolShell) aiToolShell.classList.add('has-conversation');
             const welcomeMessage = aiWindow.querySelector('.ai-welcome-card');
             if (welcomeMessage) welcomeMessage.remove();
             addAiMessage('You', cleanQuestion, 'user');
+            persistAiMessage('user', cleanQuestion);
             aiInput.value = '';
             const requestToken = aiRequestToken + 1;
             aiRequestToken = requestToken;
@@ -1393,12 +1590,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     scrollToBottom: !isAdvanced,
                     disclaimer: aiResponseDisclaimer
                 });
+                persistAiMessage('bot', answer, aiResponseDisclaimer);
             } catch (error) {
                 console.error('AI answer failed', error);
 
                 if (requestToken === aiRequestToken) {
                     removeAiLoadingMessage(loadingMessage);
-                    addAiMessage('Synergy AI', 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.', 'bot');
+                    const errorAnswer = 'Sorry, I could not prepare that answer right now. Please try again with a simpler question.';
+                    addAiMessage('Synergy AI', errorAnswer, 'bot');
+                    persistAiMessage('bot', errorAnswer);
                 }
             } finally {
                 if (requestToken === aiRequestToken) {
@@ -1560,6 +1760,32 @@ document.addEventListener('DOMContentLoaded', function() {
             aiNewChatInlineButton.addEventListener('click', resetAiChat);
         }
 
+        if (aiHistoryToggle) {
+            aiHistoryToggle.addEventListener('click', () => {
+                setAiHistoryOpen(Boolean(aiHistoryPanel && aiHistoryPanel.hidden));
+            });
+        }
+
+        if (aiHistoryClose) {
+            aiHistoryClose.addEventListener('click', () => setAiHistoryOpen(false));
+        }
+
+        if (aiHistoryList) {
+            aiHistoryList.addEventListener('click', event => {
+                const target = event.target instanceof Element ? event.target : null;
+                const deleteButton = target && target.closest('[data-ai-history-delete]');
+                if (deleteButton) {
+                    deleteAiConversation(deleteButton.dataset.aiHistoryDelete);
+                    return;
+                }
+
+                const openButton = target && target.closest('[data-ai-history-id]');
+                if (openButton) {
+                    openAiConversation(openButton.dataset.aiHistoryId);
+                }
+            });
+        }
+
         if (aiAdvancedModeButton) {
             aiAdvancedModeButton.addEventListener('click', event => {
                 event.preventDefault();
@@ -1623,6 +1849,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         updateAdvancedModeUi();
+        aiConversations = loadAiConversations();
         resetAiChat();
     }
 

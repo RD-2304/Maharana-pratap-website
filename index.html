@@ -463,12 +463,28 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                     <span></span>
                     Beta version
                 </div>
+                <button type="button" id="ai-history-toggle" class="ai-history-toggle" aria-label="Open chat history" title="Chat history" aria-expanded="false" aria-controls="ai-history-panel">
+                    <span class="material-icons" aria-hidden="true">history</span>
+                    <span>History</span>
+                </button>
                 <button type="button" id="ai-new-chat-button" class="ai-new-chat-button" aria-label="New Chat" title="New chat">
                     <span class="material-icons ai-new-chat-icon-desktop" aria-hidden="true">edit</span>
                     <span class="material-icons ai-new-chat-icon-mobile" aria-hidden="true">edit</span>
                     <span class="ai-new-chat-label">New Chat</span>
                 </button>
             </div>
+            <aside id="ai-history-panel" class="ai-history-panel" aria-label="Chat history" hidden>
+                <div class="ai-history-header">
+                    <div>
+                        <h3>Chat history</h3>
+                        <p>Saved on this device</p>
+                    </div>
+                    <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history">
+                        <span class="material-icons" aria-hidden="true">close</span>
+                    </button>
+                </div>
+                <div id="ai-history-list" class="ai-history-list" aria-label="Saved conversations"></div>
+            </aside>
             <div class="ai-disclaimer">
                 <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
             </div>
