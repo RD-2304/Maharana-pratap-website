@@ -27,6 +27,26 @@ function mediaMatches(query) {
     return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }
 
+function isAllowedAiImageSource(source) {
+    if (/^data:image\/(?:jpeg|png|webp);base64,/.test(source)) return true;
+    if (/^(?:maharana-images\.jpg|maharana-3038293\.jpg|chetak\.jpg|haldighati-yuddh\.jpg|fort\.jpg|copy%20statue\.jpg|hero-front-image\.webp|hh\.jpg)$/.test(source)) return true;
+
+    try {
+        return ['https://thumb.wikimedia.org', 'https://upload.wikimedia.org'].includes(new URL(source).origin);
+    } catch (error) {
+        return false;
+    }
+}
+
+function isAllowedCommonsSourcePage(source) {
+    try {
+        const url = new URL(source);
+        return url.origin === 'https://commons.wikimedia.org' && url.pathname.startsWith('/wiki/File:');
+    } catch (error) {
+        return false;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     if (!document.getElementById('ai-launcher')) {
         const assistantFonts = document.createElement('link');
@@ -106,6 +126,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     <form id="ai-question-form" class="ai-question-form" novalidate>
                         <label class="sr-only" for="ai-question-input">Ask Synergy AI</label>
+                        <input type="file" id="ai-image-input" accept="image/*" multiple hidden>
+                        <div id="ai-attachment-preview" class="ai-attachment-preview" hidden></div>
+                        <p id="ai-attachment-status" class="ai-attachment-status" role="status" aria-live="polite"></p>
                         <div class="ai-input-wrapper">
                             <button type="button" id="ai-add-chat-button" class="search-icon-btn ai-add-chat-button" title="More AI tools" aria-label="Open AI tools" aria-expanded="false" aria-controls="ai-tools-menu"><span class="material-icons" aria-hidden="true">add</span></button>
                             <div id="ai-tools-menu" class="ai-tools-menu" role="group" aria-label="AI tools" hidden>
@@ -113,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <button type="button" class="ai-tools-menu-item" data-ai-action="files"><span class="material-icons" aria-hidden="true">attach_file</span><span>Upload files</span></button>
                                 <button type="button" class="ai-tools-menu-item" data-ai-action="camera"><span class="material-icons" aria-hidden="true">photo_camera</span><span>Take photo</span></button>
                                 <button type="button" id="ai-advanced-mode-btn" class="ai-tools-menu-item ai-advanced-mode-btn" aria-label="Think harder" aria-pressed="false"><span class="material-icons" aria-hidden="true">psychology</span><span>Think harder</span><span class="material-icons ai-tools-menu-check" aria-hidden="true"></span></button>
-                                <p class="ai-tools-menu-note">Image uploads, file uploads, and camera are coming soon.</p>
+                                <p class="ai-tools-menu-note">Add up to 4 images. Uploaded image contents cannot be analyzed yet.</p>
                             </div>
                             <input type="text" id="ai-question-input" name="q" placeholder="Ask Anything" autocomplete="off">
                             <div class="ai-input-icons">
@@ -560,8 +583,103 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiToolsMenu = document.getElementById('ai-tools-menu');
     const aiInputWrapper = aiForm && aiForm.querySelector('.ai-input-wrapper');
     const aiAdvancedModeButton = document.getElementById('ai-advanced-mode-btn');
+    const aiImageInput = document.getElementById('ai-image-input');
+    const aiAttachmentPreview = document.getElementById('ai-attachment-preview');
+    const aiAttachmentStatus = document.getElementById('ai-attachment-status');
 
     if (aiForm && aiInput && aiWindow) {
+        const pendingAiImages = [];
+        const maxAiImages = 4;
+
+        const updateAiAttachmentPreview = () => {
+            if (!aiAttachmentPreview) return;
+            aiAttachmentPreview.replaceChildren();
+            aiAttachmentPreview.hidden = pendingAiImages.length === 0;
+
+            pendingAiImages.forEach((image, index) => {
+                const item = document.createElement('div');
+                item.className = 'ai-attachment-item';
+
+                const thumbnail = document.createElement('img');
+                thumbnail.src = image.src;
+                thumbnail.alt = image.name;
+
+                const removeButton = document.createElement('button');
+                removeButton.type = 'button';
+                removeButton.className = 'ai-attachment-remove';
+                removeButton.dataset.aiImageRemove = String(index);
+                removeButton.setAttribute('aria-label', `Remove ${image.name}`);
+                removeButton.textContent = '×';
+
+                item.append(thumbnail, removeButton);
+                aiAttachmentPreview.appendChild(item);
+            });
+        };
+
+        const compressAiImage = async file => {
+            const bitmap = await window.createImageBitmap(file);
+            const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            if (!context) {
+                bitmap.close();
+                throw new Error('Could not prepare this image for chat.');
+            }
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            return {
+                name: file.name,
+                src: canvas.toDataURL('image/jpeg', 0.72)
+            };
+        };
+
+        if (aiAttachmentPreview) {
+            aiAttachmentPreview.addEventListener('click', event => {
+                const removeButton = event.target instanceof Element
+                    ? event.target.closest('[data-ai-image-remove]')
+                    : null;
+                if (!removeButton) return;
+                pendingAiImages.splice(Number(removeButton.dataset.aiImageRemove), 1);
+                updateAiAttachmentPreview();
+            });
+        }
+
+        if (aiImageInput) {
+            aiImageInput.addEventListener('change', async () => {
+                if (aiAttachmentStatus) aiAttachmentStatus.textContent = '';
+                const selectedFiles = Array.from(aiImageInput.files || []);
+                aiImageInput.value = '';
+                const remainingSlots = maxAiImages - pendingAiImages.length;
+                const filesToAdd = selectedFiles.slice(0, remainingSlots);
+                const rejectedCount = selectedFiles.length - filesToAdd.length;
+
+                for (const file of filesToAdd) {
+                    if (!file.type.startsWith('image/')) {
+                        if (aiAttachmentStatus) aiAttachmentStatus.textContent = `${file.name} is not an image.`;
+                        continue;
+                    }
+                    if (file.size > 8 * 1024 * 1024) {
+                        if (aiAttachmentStatus) aiAttachmentStatus.textContent = `${file.name} is larger than the 8 MB limit.`;
+                        continue;
+                    }
+
+                    try {
+                        pendingAiImages.push(await compressAiImage(file));
+                        updateAiAttachmentPreview();
+                    } catch (error) {
+                        console.error('Unable to prepare AI image attachment', error);
+                        if (aiAttachmentStatus) aiAttachmentStatus.textContent = `Could not load ${file.name}. Please try another image.`;
+                    }
+                }
+
+                if (rejectedCount > 0 && aiAttachmentStatus) {
+                    aiAttachmentStatus.textContent = `You can attach up to ${maxAiImages} images at a time.`;
+                }
+            });
+        }
+
         const setAiToolsMenuOpen = isOpen => {
             if (!aiToolsMenu || !aiAddChatButton) return;
 
@@ -586,16 +704,23 @@ document.addEventListener('DOMContentLoaded', function() {
                     : null;
                 if (!actionButton) return;
 
-                const comingSoonMessages = {
-                    images: 'Image upload feature coming soon! You will be able to search using images.',
-                    files: 'File upload feature coming soon! You will be able to search using files.',
-                    camera: 'Camera search feature coming soon! You will be able to search using images.'
-                };
-                const message = comingSoonMessages[actionButton.dataset.aiAction];
-                if (!message) return;
-
                 setAiToolsMenuOpen(false);
-                window.alert(message);
+                if (actionButton.dataset.aiAction === 'images' || actionButton.dataset.aiAction === 'camera') {
+                    if (!aiImageInput) return;
+                    if (actionButton.dataset.aiAction === 'camera') {
+                        aiImageInput.removeAttribute('multiple');
+                        aiImageInput.setAttribute('capture', 'environment');
+                    } else {
+                        aiImageInput.setAttribute('multiple', '');
+                        aiImageInput.removeAttribute('capture');
+                    }
+                    aiImageInput.click();
+                    return;
+                }
+
+                if (actionButton.dataset.aiAction === 'files') {
+                    window.alert('Only image uploads are supported right now.');
+                }
             });
         }
 
@@ -757,7 +882,27 @@ document.addEventListener('DOMContentLoaded', function() {
                                 .map(message => ({
                                     role: message.role,
                                     content: message.content,
-                                    disclaimer: typeof message.disclaimer === 'string' ? message.disclaimer : ''
+                                    disclaimer: typeof message.disclaimer === 'string' ? message.disclaimer : '',
+                                    images: Array.isArray(message.images)
+                                        ? message.images.filter(image =>
+                                            image &&
+                                            typeof image.name === 'string' &&
+                                            typeof image.src === 'string' &&
+                                            isAllowedAiImageSource(image.src)
+                                        )
+                                        .map(image => ({
+                                            ...image,
+                                            sourceUrl: typeof image.sourceUrl === 'string' && isAllowedCommonsSourcePage(image.sourceUrl)
+                                                ? image.sourceUrl
+                                                : '',
+                                            fullSrc: typeof image.fullSrc === 'string' && isAllowedAiImageSource(image.fullSrc)
+                                                ? image.fullSrc
+                                                : '',
+                                            artist: typeof image.artist === 'string' ? image.artist : '',
+                                            license: typeof image.license === 'string' ? image.license : '',
+                                            sourceLabel: image.sourceLabel === 'From this website' ? image.sourceLabel : ''
+                                        }))
+                                        : []
                                 }))
                         };
                     })
@@ -830,11 +975,11 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         };
 
-        const persistAiMessage = (role, content, disclaimer = '') => {
+        const persistAiMessage = (role, content, disclaimer = '', images = []) => {
             const conversation = aiConversations.find(item => item.id === currentConversationId);
             if (!conversation) return;
 
-            conversation.messages.push({ role, content, disclaimer });
+            conversation.messages.push({ role, content, disclaimer, images });
             conversation.updatedAt = Date.now();
             aiConversations.sort((first, second) => second.updatedAt - first.updatedAt);
             aiConversations = aiConversations.slice(0, aiHistoryLimit);
@@ -1077,6 +1222,50 @@ document.addEventListener('DOMContentLoaded', function() {
 
             message.appendChild(createAiMessageHeading(speaker));
             message.appendChild(copy);
+            if (Array.isArray(options.images) && options.images.length > 0) {
+                const imageGrid = document.createElement('div');
+                imageGrid.className = 'ai-image-results';
+                options.images.forEach(image => {
+                    const card = document.createElement('figure');
+                    card.className = 'ai-image-card';
+                    const thumbnail = document.createElement('img');
+                    thumbnail.src = image.src;
+                    thumbnail.alt = image.name;
+                    thumbnail.loading = 'lazy';
+                    thumbnail.setAttribute('role', 'button');
+                    thumbnail.setAttribute('tabindex', '0');
+                    thumbnail.setAttribute('aria-label', `Open ${image.name} in full view`);
+                    if (image.fullSrc && isAllowedAiImageSource(image.fullSrc)) {
+                        thumbnail.dataset.fullSrc = image.fullSrc;
+                    }
+                    if (image.sourceUrl && isAllowedCommonsSourcePage(image.sourceUrl)) {
+                        thumbnail.dataset.lightboxSource = image.sourceUrl;
+                    }
+                    const caption = document.createElement('figcaption');
+                    caption.textContent = image.name;
+                    card.append(thumbnail, caption);
+                    if (image.sourceLabel || image.artist || image.license) {
+                        const credit = document.createElement('p');
+                        credit.className = 'ai-image-credit';
+                        credit.textContent = image.sourceLabel || [
+                            image.artist ? `By ${image.artist}` : '',
+                            image.license
+                        ].filter(Boolean).join(' · ');
+                        card.appendChild(credit);
+                    }
+                    if (image.sourceUrl && isAllowedCommonsSourcePage(image.sourceUrl)) {
+                        const sourceLink = document.createElement('a');
+                        sourceLink.className = 'ai-image-source';
+                        sourceLink.href = image.sourceUrl;
+                        sourceLink.target = '_blank';
+                        sourceLink.rel = 'noopener noreferrer';
+                        sourceLink.textContent = 'Source & license';
+                        card.appendChild(sourceLink);
+                    }
+                    imageGrid.appendChild(card);
+                });
+                message.appendChild(imageGrid);
+            }
             if (options.disclaimer) {
                 const disclaimer = document.createElement('span');
                 disclaimer.className = 'ai-answer-disclaimer';
@@ -1243,7 +1432,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     message.role === 'user' ? 'You' : 'Synergy AI',
                     message.content,
                     message.role,
-                    message.disclaimer ? { disclaimer: message.disclaimer } : {}
+                    {
+                        ...(message.disclaimer ? { disclaimer: message.disclaimer } : {}),
+                        images: message.images
+                    }
                 );
             });
             renderAiHistory();
@@ -1548,25 +1740,112 @@ document.addEventListener('DOMContentLoaded', function() {
             renderAiHistory();
         };
 
-        const askAi = async (question) => {
+        const getImageSearchTopic = question => {
+            const topic = question
+                .replace(/\b(?:i want you to|i want to|i would like to|show|find|search|give|display|provide|generate|create|make|draw|design|produce|can you|could you|would you|please|i|want|would|like|you|to|me|some|the|an|a|images?|photos?|pictures?|wallpapers?|artwork|illustrations?|drawings?|of|for)\b/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return topic || question.trim();
+        };
+
+        const getRequestedSiteImages = question => {
+            if (!/\bchetak\b/i.test(question) &&
+                !(/\bhorse\b/i.test(question) && /\b(?:maharana|pratap)\b/i.test(question))) return [];
+            return [{
+                name: 'Chetak horse image',
+                src: 'chetak.jpg',
+                sourceLabel: 'From this website'
+            }];
+        };
+
+        const cleanCommonsMetadata = value => (value || '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;|&apos;/gi, '\'')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        const searchCommonsImages = async question => {
+            const topic = getImageSearchTopic(question);
+            const searchTopic = /\bchetak\b/i.test(topic) && !/\b(?:bajaj|scooter|motorcycle|helicopter)\b/i.test(topic)
+                ? `Maharana Pratap ${topic.replace(/\bchetak\b/i, '').replace(/\bhorse\b/i, '').trim()} Chetak`.replace(/\s+/g, ' ').trim()
+                : topic;
+            const url = new URL('https://commons.wikimedia.org/w/api.php');
+            url.searchParams.set('action', 'query');
+            url.searchParams.set('generator', 'search');
+            url.searchParams.set('gsrsearch', searchTopic);
+            url.searchParams.set('gsrnamespace', '6');
+            url.searchParams.set('gsrlimit', '8');
+            url.searchParams.set('prop', 'imageinfo');
+            url.searchParams.set('iiprop', 'url|extmetadata');
+            url.searchParams.set('iiurlwidth', '480');
+            url.searchParams.set('format', 'json');
+            url.searchParams.set('origin', '*');
+
+            const response = await fetch(url.toString(), { credentials: 'omit' });
+            if (!response.ok) {
+                throw new Error(`Wikimedia Commons image search failed (${response.status}).`);
+            }
+
+            const data = await response.json();
+            if (data && data.error) {
+                throw new Error(`Wikimedia Commons image search failed: ${data.error.info || data.error.code || 'unknown API error'}`);
+            }
+            const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+            return pages
+                .sort((first, second) => (first.index || 0) - (second.index || 0))
+                .map(page => {
+                    const info = page.imageinfo && page.imageinfo[0];
+                    if (!info || !info.thumburl || !info.descriptionurl) return null;
+
+                    const metadata = info.extmetadata || {};
+                    const license = metadata.LicenseShortName && metadata.LicenseShortName.value;
+                    const artist = metadata.Artist && metadata.Artist.value;
+                    const image = {
+                        name: page.title.replace(/^File:/, '').replace(/_/g, ' '),
+                        src: info.thumburl,
+                        fullSrc: info.url,
+                        sourceUrl: info.descriptionurl,
+                        artist: cleanCommonsMetadata(artist).slice(0, 120),
+                        license: cleanCommonsMetadata(license).slice(0, 80)
+                    };
+                    if (!isAllowedAiImageSource(image.src) || !isAllowedCommonsSourcePage(image.sourceUrl)) return null;
+                    return image;
+                })
+                .filter(Boolean)
+                .slice(0, 4);
+        };
+
+        const askAi = async (question, attachments = []) => {
             const cleanQuestion = (question || '').toString().trim();
-            if (!cleanQuestion) return;
+            if (!cleanQuestion && attachments.length === 0) return;
+            const submittedQuestion = cleanQuestion || 'Please help me with the attached image(s).';
+            const asksForImageGeneration = attachments.length === 0 &&
+                /\b(generate|create|make|draw|design|produce)\b/i.test(submittedQuestion) &&
+                /\b(images?|photos?|pictures?|artwork|illustrations?|drawings?)\b/i.test(submittedQuestion);
+            const asksForImages = attachments.length === 0 &&
+                (/\b(images?|photos?|pictures?|wallpapers?)\b/i.test(submittedQuestion) || asksForImageGeneration);
 
             // Defensive: also block inside AI flow (voice + prompt clicks)
-            if (isBlockedQuery(cleanQuestion)) {
+            if (isBlockedQuery(submittedQuestion)) {
                 addAiWarning('Sorry, this site only supports educational/history questions.Please don\'t use these kind of slangs,offensive language or explicit terms here.');
                 return;
             }
 
             if (!currentConversationId) {
-                createAiConversation(cleanQuestion);
+                createAiConversation(submittedQuestion);
             }
             if (aiToolShell) aiToolShell.classList.add('has-conversation');
             const welcomeMessage = aiWindow.querySelector('.ai-welcome-card');
             if (welcomeMessage) welcomeMessage.remove();
-            addAiMessage('You', cleanQuestion, 'user');
-            persistAiMessage('user', cleanQuestion);
+            addAiMessage('You', submittedQuestion, 'user', { images: attachments });
+            persistAiMessage('user', submittedQuestion, '', attachments);
             aiInput.value = '';
+            pendingAiImages.splice(0, pendingAiImages.length);
+            updateAiAttachmentPreview();
+            if (aiAttachmentStatus) aiAttachmentStatus.textContent = '';
             const requestToken = aiRequestToken + 1;
             aiRequestToken = requestToken;
             const isAdvanced = advancedModeEnabled;
@@ -1575,10 +1854,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
             try {
                 const minimumDelay = isAdvanced ? 650 : 350;
-                const answer = await Promise.all([
-                    resolveAiAnswer(cleanQuestion, { advanced: isAdvanced }),
+                let imageSearchFailed = false;
+                const siteImages = asksForImages ? getRequestedSiteImages(submittedQuestion) : [];
+                const imageSearchPromise = asksForImages
+                    ? searchCommonsImages(submittedQuestion).catch(error => {
+                        console.error('Wikimedia Commons image search failed', error);
+                        imageSearchFailed = true;
+                        return [];
+                    })
+                    : Promise.resolve([]);
+                const [resolvedAnswer, images] = await Promise.all([
+                    asksForImages
+                        ? Promise.resolve('')
+                        : attachments.length > 0 && /\b(what is in|what's in|describe|identify|recognize|analy[sz]e)\b/i.test(submittedQuestion)
+                            ? Promise.resolve('I received your image, but this demo assistant cannot analyze uploaded image contents yet.')
+                            : resolveAiAnswer(submittedQuestion, { advanced: isAdvanced }),
+                    imageSearchPromise,
                     wait(minimumDelay)
-                ]).then(results => results[0]);
+                ]).then(results => [results[0], results[1]]);
 
                 if (requestToken !== aiRequestToken) {
                     removeAiLoadingMessage(loadingMessage);
@@ -1586,11 +1879,43 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 removeAiLoadingMessage(loadingMessage);
+                const displayedImages = asksForImages
+                    ? [...siteImages, ...images].slice(0, 5)
+                    : [];
+                const imageTopic = getImageSearchTopic(submittedQuestion);
+                let answer = resolvedAnswer;
+                if (asksForImages) {
+                    if (imageSearchFailed) {
+                        answer = siteImages.length > 0
+                            ? asksForImageGeneration
+                                ? `I can't generate images myself, and online search is unavailable right now. Here is a matching image from this website for "${imageTopic}".`
+                                : `I could not load additional online images right now, but here is the matching image from this website for "${imageTopic}".`
+                            : asksForImageGeneration
+                                ? "I can't generate images myself, and I couldn't load online image results just now. Please try again."
+                                : 'I could not load image results from Wikimedia Commons just now. Check your connection and try again.';
+                    } else if (displayedImages.length > 0) {
+                        answer = asksForImageGeneration
+                            ? siteImages.length > 0
+                                ? `I can't generate images myself, but here is the matching image from this website and similar images from Wikimedia Commons for "${imageTopic}".`
+                                : `I can't generate images myself, but here are similar images from Wikimedia Commons for "${imageTopic}".`
+                            : siteImages.length > 0
+                                ? `Here is the matching image from this website, along with more online images for "${imageTopic}".`
+                                : `Here are images from Wikimedia Commons matching "${imageTopic}".`;
+                    } else {
+                        answer = asksForImageGeneration
+                            ? `I can't generate images myself, and I couldn't find matching images online for "${imageTopic}". Try a different description.`
+                            : `No matching images were found on Wikimedia Commons for "${imageTopic}". Try a different name or description.`;
+                    }
+                }
+                const answerDisclaimer = asksForImages
+                    ? 'Online image credits and license details are provided with each result.'
+                    : aiResponseDisclaimer;
                 addAiMessage('Synergy AI', answer, 'bot', {
                     scrollToBottom: !isAdvanced,
-                    disclaimer: aiResponseDisclaimer
+                    images: displayedImages,
+                    disclaimer: answerDisclaimer
                 });
-                persistAiMessage('bot', answer, aiResponseDisclaimer);
+                persistAiMessage('bot', answer, answerDisclaimer, displayedImages);
             } catch (error) {
                 console.error('AI answer failed', error);
 
@@ -1742,7 +2067,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         aiForm.addEventListener('submit', event => {
             event.preventDefault();
-            askAi(aiInput.value);
+            askAi(aiInput.value, pendingAiImages.slice());
         });
 
 
@@ -2008,12 +2333,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const galleryImages = document.querySelectorAll('.scroll-gallery .scroll-item img, .home-scroll-gallery .home-scroll-item img');
 
-    if (galleryImages.length) {
+    if (galleryImages.length || aiWindow) {
         const lightbox = document.createElement('div');
         lightbox.className = 'gallery-lightbox';
         lightbox.setAttribute('role', 'dialog');
         lightbox.setAttribute('aria-modal', 'true');
-        lightbox.setAttribute('aria-label', 'Full size gallery image');
+        lightbox.setAttribute('aria-label', 'Full size image preview');
         lightbox.setAttribute('aria-hidden', 'true');
         lightbox.innerHTML = `
             <button type="button" class="gallery-lightbox-close" aria-label="Close image preview">&times;</button>
@@ -2022,6 +2347,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <figcaption class="gallery-lightbox-caption"></figcaption>
                 <div class="gallery-lightbox-actions">
                     <button type="button" class="gallery-lightbox-download">Download with watermark</button>
+                    <a class="gallery-lightbox-source" href="" target="_blank" rel="noopener noreferrer" hidden>Source &amp; license</a>
                     <span class="gallery-lightbox-download-status" role="status" aria-live="polite"></span>
                 </div>
             </figure>
@@ -2032,6 +2358,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const lightboxCaption = lightbox.querySelector('.gallery-lightbox-caption');
         const lightboxClose = lightbox.querySelector('.gallery-lightbox-close');
         const lightboxDownload = lightbox.querySelector('.gallery-lightbox-download');
+        const lightboxSource = lightbox.querySelector('.gallery-lightbox-source');
         const lightboxDownloadStatus = lightbox.querySelector('.gallery-lightbox-download-status');
         let focusedBeforeLightbox = null;
 
@@ -2040,6 +2367,9 @@ document.addEventListener('DOMContentLoaded', function() {
             lightbox.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('lightbox-open');
             lightboxImage.removeAttribute('src');
+            lightboxSource.removeAttribute('href');
+            lightboxSource.hidden = true;
+            lightboxDownload.hidden = false;
             lightboxDownloadStatus.textContent = '';
 
             if (focusedBeforeLightbox) {
@@ -2050,11 +2380,26 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const openLightbox = (image) => {
             focusedBeforeLightbox = document.activeElement;
-            const caption = image.closest('.scroll-item, .home-scroll-item')?.querySelector('p')?.textContent.trim() || image.alt || 'Gallery image';
+            const caption = image.closest('.ai-image-card')?.querySelector('figcaption')?.textContent.trim()
+                || image.closest('.scroll-item, .home-scroll-item')?.querySelector('p')?.textContent.trim()
+                || image.alt
+                || 'Gallery image';
 
-            lightboxImage.src = image.currentSrc || image.src;
+            lightboxImage.src = image.dataset.fullSrc && isAllowedAiImageSource(image.dataset.fullSrc)
+                ? image.dataset.fullSrc
+                : image.currentSrc || image.src;
             lightboxImage.alt = image.alt || caption;
             lightboxCaption.textContent = caption;
+            const sourceUrl = image.dataset.lightboxSource;
+            if (sourceUrl && isAllowedCommonsSourcePage(sourceUrl)) {
+                lightboxSource.href = sourceUrl;
+                lightboxSource.hidden = false;
+                lightboxDownload.hidden = true;
+            } else {
+                lightboxSource.removeAttribute('href');
+                lightboxSource.hidden = true;
+                lightboxDownload.hidden = false;
+            }
             lightboxDownloadStatus.textContent = '';
             lightbox.classList.add('is-open');
             lightbox.setAttribute('aria-hidden', 'false');
@@ -2142,7 +2487,31 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-        lightboxClose.addEventListener('click', closeLightbox);
+        if (aiWindow) {
+            aiWindow.addEventListener('click', event => {
+                const image = event.target instanceof Element
+                    ? event.target.closest('.ai-image-card img')
+                    : null;
+                if (image instanceof HTMLImageElement) openLightbox(image);
+            });
+
+            aiWindow.addEventListener('keydown', event => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                const image = event.target instanceof HTMLImageElement &&
+                    event.target.matches('.ai-image-card img')
+                    ? event.target
+                    : null;
+                if (!image) return;
+                event.preventDefault();
+                openLightbox(image);
+            });
+        }
+
+        lightboxClose.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            closeLightbox();
+        });
         lightbox.addEventListener('click', event => {
             if (event.target === lightbox) {
                 closeLightbox();
