@@ -706,20 +706,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 setAiToolsMenuOpen(false);
                 if (actionButton.dataset.aiAction === 'images' || actionButton.dataset.aiAction === 'camera') {
-                    if (!aiImageInput) return;
-                    if (actionButton.dataset.aiAction === 'camera') {
-                        aiImageInput.removeAttribute('multiple');
-                        aiImageInput.setAttribute('capture', 'environment');
-                    } else {
-                        aiImageInput.setAttribute('multiple', '');
-                        aiImageInput.removeAttribute('capture');
-                    }
-                    aiImageInput.click();
+                    window.alert('The image uploading feature is not supported right now.');
                     return;
                 }
-
+                if (actionButton.dataset.aiAction === 'camera') {
+                    window.alert('The camera feature is not supported right now.');
+                    return;
+                }
                 if (actionButton.dataset.aiAction === 'files') {
-                    window.alert('Only image uploads are supported right now.');
+                    window.alert('Files uploading feature is not supported right now.');
                 }
             });
         }
