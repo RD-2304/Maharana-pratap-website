@@ -2677,6 +2677,7 @@ body.ai-drawer-open { overflow: hidden; }
     .ai-thinking-orb::before,
     .ai-thinking-orb-core,
     .ai-loading-dots span,
+    .ai-search-progress-indicator,
     .ai-question-form.is-advanced .ai-input-wrapper,
     .ai-advanced-mode-btn.is-active {
         animation: none;
@@ -3395,11 +3396,18 @@ body.ai-drawer-open { overflow: hidden; }
 }
 
 .ai-loading {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: center;
+    width: min(100%, 330px);
     gap: 0.7rem;
     color: #315a8a;
     font-weight: 700;
+}
+
+.ai-loading-label {
+    min-width: 0;
+    font-size: 0.82rem;
 }
 
 .ai-thinking-orb {
@@ -3455,9 +3463,41 @@ body.ai-drawer-open { overflow: hidden; }
     animation-delay: 0.24s;
 }
 
+.ai-search-progress {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(40, 119, 255, 0.14);
+}
+
+.ai-search-progress-indicator {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #31d8ff, #2877ff);
+    animation: ai-search-sweep 1.35s ease-in-out infinite;
+}
+
 @keyframes ai-thinking-orbit {
     to {
         transform: rotate(360deg);
+    }
+}
+
+@keyframes ai-search-sweep {
+    0% {
+        transform: translateX(-110%);
+    }
+
+    50% {
+        transform: translateX(100%);
+    }
+
+    100% {
+        transform: translateX(310%);
     }
 }
 
@@ -5435,6 +5475,29 @@ body[data-theme="dark"] .ai-tool-shell .ai-message-bot:not(.ai-welcome-card) {
 
 body[data-theme="dark"] .ai-tool-shell .ai-message-bot:not(.ai-welcome-card) strong {
     color: #bbaaff;
+}
+
+.ai-answer-references-label {
+    font-weight: 700;
+}
+
+.ai-answer-reference-link {
+    color: #3970bd;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.ai-answer-reference-link:hover,
+.ai-answer-reference-link:focus-visible {
+    color: #244c84;
+}
+
+body[data-theme="dark"] .ai-answer-reference-link {
+    color: #bbaaff;
+}
+
+body[data-theme="dark"] .ai-search-progress {
+    background: rgba(187, 170, 255, 0.2);
 }
 
 .ai-tool-shell:not(.has-conversation) .ai-chat-window {
