@@ -1436,40 +1436,14 @@ document.addEventListener('DOMContentLoaded', function() {
             message.className = 'ai-message ai-message-bot ai-message-loading';
             message.setAttribute('role', 'status');
 
-            const loading = document.createElement('span');
-            loading.className = 'ai-loading';
-
-            const orb = document.createElement('span');
-            orb.className = 'ai-thinking-orb';
-            orb.setAttribute('aria-hidden', 'true');
-
-            const orbCore = document.createElement('span');
-            orbCore.className = 'ai-thinking-orb-core';
-            orb.appendChild(orbCore);
-
             const text = document.createElement('span');
             text.className = 'ai-loading-label';
             text.textContent = label;
 
-            const dots = document.createElement('span');
-            dots.className = 'ai-loading-dots';
-            dots.setAttribute('aria-hidden', 'true');
-
-            for (let i = 0; i < 3; i += 1) {
-                dots.appendChild(document.createElement('span'));
-            }
-
-            const progress = document.createElement('span');
-            progress.className = 'ai-search-progress';
-            progress.setAttribute('aria-hidden', 'true');
-
-            const progressIndicator = document.createElement('span');
-            progressIndicator.className = 'ai-search-progress-indicator';
-            progress.appendChild(progressIndicator);
-
-            loading.append(orb, text, dots, progress);
-            message.appendChild(createAiMessageHeading('Synergy AI'));
-            message.appendChild(loading);
+            const heading = createAiMessageHeading('Synergy AI');
+            heading.classList.add('ai-loading-brand');
+            heading.appendChild(text);
+            message.appendChild(heading);
             aiWindow.appendChild(message);
             aiWindow.scrollTop = aiWindow.scrollHeight;
             aiWindow.setAttribute('aria-busy', 'true');
@@ -1941,8 +1915,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const loadingLabel = asksForImages
                 ? 'Searching for matching images'
                 : isAdvanced
-                    ? 'Checking relevant sources'
-                    : 'Finding relevant information';
+                    ? 'Finding relevant information'
+                    : 'Searching the web';
             const loadingMessage = addAiLoadingMessage(loadingLabel);
             setAiFormBusy(true);
 
