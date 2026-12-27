@@ -96,8 +96,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     <aside id="ai-history-panel" class="ai-history-panel" aria-label="Chat history" hidden>
                         <div class="ai-history-header">
                             <div><h3>Chat history</h3><p>Saved on this device</p></div>
-                            <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history"><span class="material-icons" aria-hidden="true">close</span></button>
+                            <div class="ai-history-header-actions">
+                                <button type="button" id="ai-history-clear" class="ai-history-clear" aria-label="Clear all saved chats and reset the current chat" title="Clear all saved chats" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15m-13.25 0 .8 11.2a2 2 0 0 0 2 1.8h5.9a2 2 0 0 0 2-1.8L17.75 7M9 7V4.75h6V7m-5 3.25v6.5m4-6.5v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Clear all</span></button>
+                                <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history"><span class="material-icons" aria-hidden="true">close</span></button>
+                            </div>
                         </div>
+                        <p id="ai-history-status" class="ai-history-status" role="status" aria-live="polite"></p>
                         <div id="ai-history-list" class="ai-history-list" aria-label="Saved conversations"></div>
                     </aside>
                     <div class="ai-disclaimer">
@@ -578,6 +582,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiHistoryToggle = document.getElementById('ai-history-toggle');
     const aiHistoryPanel = document.getElementById('ai-history-panel');
     const aiHistoryClose = document.getElementById('ai-history-close');
+    const aiHistoryClear = document.getElementById('ai-history-clear');
+    const aiHistoryStatus = document.getElementById('ai-history-status');
     const aiHistoryList = document.getElementById('ai-history-list');
     const aiAddChatButton = document.getElementById('ai-add-chat-button');
     const aiToolsMenu = document.getElementById('ai-tools-menu');
@@ -879,6 +885,13 @@ document.addEventListener('DOMContentLoaded', function() {
                                     content: message.content,
                                     disclaimer: typeof message.disclaimer === 'string' ? message.disclaimer : '',
                                     resourceQuery: typeof message.resourceQuery === 'string' ? message.resourceQuery : '',
+                                    suggestAdvanced: message.role === 'bot' && message.suggestAdvanced === true,
+                                    poemChoices: message.role === 'bot' && Array.isArray(message.poemChoices)
+                                        ? message.poemChoices.filter(title => typeof title === 'string' && title.length <= 120).slice(0, 27)
+                                        : [],
+                                    references: message.role === 'bot' && Array.isArray(message.references)
+                                        ? message.references.map(sanitizeAiReference).filter(Boolean).slice(0, 8)
+                                        : [],
                                     images: Array.isArray(message.images)
                                         ? message.images.filter(image =>
                                             image &&
@@ -922,6 +935,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const renderAiHistory = () => {
             if (!aiHistoryList) return;
             aiHistoryList.replaceChildren();
+            if (aiHistoryClear) aiHistoryClear.disabled = aiConversations.length === 0;
+            if (aiHistoryStatus && aiConversations.length > 0) aiHistoryStatus.textContent = '';
 
             if (aiConversations.length === 0) {
                 const emptyState = document.createElement('p');
@@ -971,11 +986,11 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         };
 
-        const persistAiMessage = (role, content, disclaimer = '', images = [], resourceQuery = '') => {
+        const persistAiMessage = (role, content, disclaimer = '', images = [], resourceQuery = '', suggestAdvanced = false, poemChoices = [], references = []) => {
             const conversation = aiConversations.find(item => item.id === currentConversationId);
             if (!conversation) return;
 
-            conversation.messages.push({ role, content, disclaimer, images, resourceQuery });
+            conversation.messages.push({ role, content, disclaimer, images, resourceQuery, suggestAdvanced, poemChoices, references });
             conversation.updatedAt = Date.now();
             aiConversations.sort((first, second) => second.updatedAt - first.updatedAt);
             aiConversations = aiConversations.slice(0, aiHistoryLimit);
@@ -1172,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', function() {
             'The Battle of Haldighati in 1576 became the most famous event of his life.',
             'His later resistance relied on the Aravalli hills, loyal allies, and guerrilla tactics.'
         ];
-        const aiResponseDisclaimer = 'This answer was generated by AI. Please verify important details independently.';
+        const aiResponseDisclaimer = 'Online results can be incomplete or inaccurate. Please verify important details independently.';
 
         const isPratapHistoryQuestion = question => {
             return /\b(maharana|pratap|haldighati|chetak|mewar|akbar|mughal|rajput|bhamashah|bhil|chavand|aravalli|rawat jhala|ajabde)\b/i.test(question);
@@ -1288,22 +1303,253 @@ document.addEventListener('DOMContentLoaded', function() {
             return heading;
         };
 
+        let finishAiTyping = null;
+
+        const stopAiTyping = () => {
+            if (finishAiTyping) finishAiTyping();
+        };
+
+        const animateAiAnswer = (message, copy, fullText) => {
+            if (mediaMatches('(prefers-reduced-motion: reduce)') || !fullText ||
+                typeof window.requestAnimationFrame !== 'function') return;
+
+            const accessibleText = document.createElement('span');
+            accessibleText.className = 'sr-only';
+            accessibleText.textContent = fullText;
+            copy.before(accessibleText);
+            copy.setAttribute('aria-hidden', 'true');
+            copy.textContent = '';
+            copy.classList.add('is-typing');
+            const supportingContent = [...message.querySelectorAll('.ai-text-credits, .ai-references, .ai-image-results, .ai-poem-choices, .ai-advanced-hint, .ai-answer-disclaimer')];
+            supportingContent.forEach(element => { element.hidden = true; });
+
+            const segments = typeof Intl.Segmenter === 'function'
+                ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(fullText), part => part.segment)
+                : Array.from(fullText);
+            const duration = Math.min(10000, Math.max(900, segments.length * 12));
+            let frame = 0;
+            let startedAt = null;
+            let followOutput = true;
+            let previousScrollTop = aiWindow.scrollTop;
+            let previousTouchY = null;
+            const isAtBottom = () => aiWindow.scrollHeight - aiWindow.scrollTop - aiWindow.clientHeight <= 3;
+            const onScroll = () => {
+                const current = aiWindow.scrollTop;
+                if (current < previousScrollTop - 1) followOutput = false;
+                else if (current > previousScrollTop + 1 && isAtBottom()) followOutput = true;
+                previousScrollTop = current;
+            };
+            const onWheel = event => {
+                if (event.deltaY < 0) followOutput = false;
+                else if (event.deltaY > 0 && isAtBottom()) followOutput = true;
+            };
+            const onTouchStart = event => {
+                previousTouchY = event.touches[0]?.clientY ?? null;
+            };
+            const onTouchMove = event => {
+                const currentY = event.touches[0]?.clientY;
+                if (previousTouchY !== null && typeof currentY === 'number') {
+                    if (currentY > previousTouchY + 2) followOutput = false;
+                    else if (currentY < previousTouchY - 2 && isAtBottom()) followOutput = true;
+                }
+                previousTouchY = typeof currentY === 'number' ? currentY : null;
+            };
+            aiWindow.addEventListener('scroll', onScroll, { passive: true });
+            aiWindow.addEventListener('wheel', onWheel, { passive: true });
+            aiWindow.addEventListener('touchstart', onTouchStart, { passive: true });
+            aiWindow.addEventListener('touchmove', onTouchMove, { passive: true });
+            const finish = () => {
+                if (frame) window.cancelAnimationFrame(frame);
+                aiWindow.removeEventListener('scroll', onScroll);
+                aiWindow.removeEventListener('wheel', onWheel);
+                aiWindow.removeEventListener('touchstart', onTouchStart);
+                aiWindow.removeEventListener('touchmove', onTouchMove);
+                copy.textContent = fullText;
+                copy.classList.remove('is-typing');
+                supportingContent.forEach(element => { element.hidden = false; });
+                if (finishAiTyping === finish) finishAiTyping = null;
+            };
+            finishAiTyping = finish;
+            const tick = timestamp => {
+                if (!message.isConnected) {
+                    finish();
+                    return;
+                }
+                if (startedAt === null) startedAt = timestamp;
+                if (aiWindow.scrollTop < previousScrollTop - 1) followOutput = false;
+                const progress = Math.min(1, (timestamp - startedAt) / duration);
+                copy.textContent = segments.slice(0, Math.ceil(progress * segments.length)).join('');
+                if (progress >= 1) {
+                    finish();
+                } else {
+                    frame = window.requestAnimationFrame(tick);
+                }
+                if (followOutput) {
+                    aiWindow.scrollTop = aiWindow.scrollHeight;
+                    previousScrollTop = aiWindow.scrollTop;
+                }
+            };
+            frame = window.requestAnimationFrame(tick);
+        };
+
         const addAiMessage = (speaker, text, type, options = {}) => {
             const message = document.createElement('div');
             message.className = `ai-message ai-message-${type}`;
 
             const copy = document.createElement('p');
             copy.className = 'ai-message-content';
-            copy.textContent = text;
-            if (type === 'bot') {
-                appendAiReferences(copy, options.resourceQuery);
-            }
+            const attribution = type === 'bot' ? text.match(/\n\nSource: ([^\n]+)$/) : null;
+            const displayedText = attribution ? text.slice(0, attribution.index) : text;
+            copy.textContent = displayedText;
 
-            message.appendChild(createAiMessageHeading(speaker));
+            const heading = createAiMessageHeading(speaker);
+            if (type === 'user') {
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.className = 'ai-edit-question';
+                editButton.setAttribute('aria-label', 'Edit and resend this question');
+                editButton.title = 'Edit question';
+                const editIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                editIcon.setAttribute('viewBox', '0 0 24 24');
+                editIcon.setAttribute('fill', 'none');
+                editIcon.setAttribute('aria-hidden', 'true');
+                const editPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                editPath.setAttribute('d', 'M13.75 5.75l4.5 4.5M4.75 19.25l3.65-.73L19 7.92a2.12 2.12 0 0 0-3-3L5.4 15.52l-.65 3.73Z');
+                editPath.setAttribute('stroke', 'currentColor');
+                editPath.setAttribute('stroke-width', '1.6');
+                editPath.setAttribute('stroke-linecap', 'round');
+                editPath.setAttribute('stroke-linejoin', 'round');
+                editIcon.appendChild(editPath);
+                editButton.appendChild(editIcon);
+                heading.appendChild(editButton);
+
+                editButton.addEventListener('click', () => {
+                    if (message.querySelector('.ai-question-editor')) return;
+                    const editor = document.createElement('form');
+                    editor.className = 'ai-question-editor';
+                    const input = document.createElement('textarea');
+                    input.className = 'ai-question-edit-input';
+                    input.setAttribute('aria-label', 'Edit your question');
+                    input.value = text;
+                    input.rows = 3;
+                    const note = document.createElement('span');
+                    note.className = 'ai-question-edit-note';
+                    note.textContent = 'The edited question will be sent as a new message.';
+                    const actions = document.createElement('div');
+                    actions.className = 'ai-question-edit-actions';
+                    const cancel = document.createElement('button');
+                    cancel.type = 'button';
+                    cancel.className = 'ai-question-edit-cancel';
+                    cancel.textContent = 'Cancel';
+                    const send = document.createElement('button');
+                    send.type = 'submit';
+                    send.className = 'ai-question-edit-send';
+                    send.textContent = 'Send question';
+                    actions.append(cancel, send);
+                    editor.append(input, note, actions);
+                    copy.hidden = true;
+                    editButton.hidden = true;
+                    copy.insertAdjacentElement('afterend', editor);
+                    input.focus();
+                    input.setSelectionRange(input.value.length, input.value.length);
+
+                    const closeEditor = () => {
+                        editor.remove();
+                        copy.hidden = false;
+                        editButton.hidden = false;
+                    };
+                    cancel.addEventListener('click', () => {
+                        closeEditor();
+                        editButton.focus();
+                    });
+                    input.addEventListener('keydown', event => {
+                        if (event.key === 'Escape') {
+                            event.stopPropagation();
+                            closeEditor();
+                            editButton.focus();
+                        }
+                    });
+                    editor.addEventListener('submit', event => {
+                        event.preventDefault();
+                        const updatedQuestion = input.value.trim();
+                        if (!updatedQuestion) {
+                            input.focus();
+                            return;
+                        }
+                        closeEditor();
+                        askAi(updatedQuestion, Array.isArray(options.images) ? options.images.slice() : [], { preserveComposer: true });
+                    });
+                });
+            }
+            message.appendChild(heading);
             message.appendChild(copy);
+            if (type === 'bot' && Array.isArray(options.poemChoices) && options.poemChoices.length) {
+                const choices = document.createElement('div');
+                choices.className = 'ai-poem-choices';
+                choices.setAttribute('role', 'group');
+                choices.setAttribute('aria-label', 'Poems and rhymes to choose from');
+                options.poemChoices.forEach((title, index) => {
+                    if (!kidsPoems.some(poem => poem.title === title)) return;
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'ai-poem-choice';
+                    button.setAttribute('aria-label', `Read ${title}`);
+                    const number = document.createElement('span');
+                    number.className = 'ai-poem-choice-number';
+                    number.setAttribute('aria-hidden', 'true');
+                    number.textContent = String(index + 1).padStart(2, '0');
+                    const label = document.createElement('span');
+                    label.className = 'ai-poem-choice-title';
+                    label.textContent = title;
+                    button.append(number, label);
+                    button.addEventListener('click', () => askAi(title, [], { preserveComposer: true }));
+                    choices.appendChild(button);
+                });
+                if (choices.children.length) message.appendChild(choices);
+            }
+            if (attribution) {
+                const credits = document.createElement('details');
+                credits.className = 'ai-text-credits';
+                const summary = document.createElement('summary');
+                summary.textContent = 'Text credits';
+                const creditText = document.createElement('span');
+                creditText.textContent = attribution[1];
+                credits.append(summary, creditText);
+                message.appendChild(credits);
+            }
+            const references = type === 'bot' && Array.isArray(options.references)
+                ? options.references.map(sanitizeAiReference).filter(Boolean).slice(0, 8) : [];
+            if (references.length) {
+                const panel = document.createElement('details');
+                panel.className = 'ai-references';
+                const summary = document.createElement('summary');
+                summary.textContent = 'References and related books';
+                const list = document.createElement('ul');
+                references.forEach(reference => {
+                    const item = document.createElement('li');
+                    const link = document.createElement('a');
+                    link.href = reference.url;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.textContent = `${reference.kind === 'book' ? 'Book: ' : 'Website: '}${reference.label} (${new URL(reference.url).hostname})`;
+                    item.appendChild(link);
+                    list.appendChild(item);
+                });
+                panel.append(summary, list);
+                if (references.some(reference => reference.kind === 'book')) {
+                    const note = document.createElement('p');
+                    note.className = 'ai-references-note';
+                    note.textContent = 'Book links are catalog matches; the assistant has not read their full text.';
+                    panel.appendChild(note);
+                }
+                message.appendChild(panel);
+            }
             if (Array.isArray(options.images) && options.images.length > 0) {
                 const imageGrid = document.createElement('div');
                 imageGrid.className = 'ai-image-results';
+                if (options.images.every(image => image.kind === 'person')) {
+                    imageGrid.classList.add('is-person-portrait');
+                }
                 options.images.forEach(image => {
                     const card = document.createElement('figure');
                     card.className = 'ai-image-card';
@@ -1345,6 +1591,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 message.appendChild(imageGrid);
             }
+            if (type === 'bot' && options.suggestAdvanced === true) {
+                const hint = document.createElement('span');
+                hint.className = 'ai-advanced-hint';
+                hint.textContent = 'For a deeper answer, turn on Think harder in the + menu.';
+                message.appendChild(hint);
+            }
             if (options.disclaimer) {
                 const disclaimer = document.createElement('span');
                 disclaimer.className = 'ai-answer-disclaimer';
@@ -1352,6 +1604,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 message.appendChild(disclaimer);
             }
             aiWindow.appendChild(message);
+
+            if (type === 'bot' && options.animate === true) {
+                stopAiTyping();
+                animateAiAnswer(message, copy, displayedText);
+            }
 
             if (options.scrollToBottom !== false) {
                 aiWindow.scrollTop = aiWindow.scrollHeight;
@@ -1415,11 +1672,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const copy = document.createElement('p');
             copy.className = 'ai-welcome-copy';
-            copy.textContent = 'Curious about Maharana Pratap or Mewar? Ask me about their history, people, and legacy.';
+            copy.textContent = 'Ask about history, calculate an expression, define an English word, or find books.';
 
             const hint = document.createElement('span');
             hint.className = 'ai-welcome-hint';
-            hint.textContent = 'Choose a topic below or ask your own question.';
+            hint.textContent = 'Online questions are sent to the relevant lookup service. Avoid sharing sensitive information.';
 
             message.append(orbWrap, heading, copy, hint);
             aiWindow.appendChild(message);
@@ -1479,6 +1736,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const conversation = aiConversations.find(item => item.id === id);
             if (!conversation) return;
 
+            stopAiTyping();
             aiRequestToken += 1;
             setAiFormBusy(false);
             aiWindow.setAttribute('aria-busy', 'false');
@@ -1496,6 +1754,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     {
                         ...(message.disclaimer ? { disclaimer: message.disclaimer } : {}),
                         resourceQuery: message.resourceQuery || conversation.title,
+                        suggestAdvanced: message.suggestAdvanced,
+                        poemChoices: message.poemChoices,
+                        references: message.references,
                         images: message.images
                     }
                 );
@@ -1676,7 +1937,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const query = question
                 .replace(/[?!]+$/g, '')
-                .replace(/\b(please|can you|could you|would you|tell me|about|explain|describe|give me|show me|what is|what are|who is|who was|where is|when was|why did|how did|how does|how is)\b/gi, ' ')
+                .replace(/\b(what happened (?:in|at|during)|please|can you|could you|would you|tell me|about|explain|describe|give me|show me|what is|what was|what are|who is|who was|where is|when was|why did|how did|how does|how is)\b/gi, ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
             if (query.length < 2) return null;
@@ -1685,21 +1946,21 @@ document.addEventListener('DOMContentLoaded', function() {
             searchUrl.searchParams.set('action', 'query');
             searchUrl.searchParams.set('list', 'search');
             searchUrl.searchParams.set('srsearch', query);
-            searchUrl.searchParams.set('srlimit', '1');
+            searchUrl.searchParams.set('srlimit', detailed ? '5' : '1');
             searchUrl.searchParams.set('format', 'json');
             searchUrl.searchParams.set('origin', '*');
 
-            const searchResponse = await fetch(searchUrl.toString(), { credentials: 'omit' });
-            if (!searchResponse.ok) {
-                throw new Error('Wikipedia search request failed.');
-            }
-
-            const searchData = await searchResponse.json();
-            const title = searchData &&
-                searchData.query &&
-                searchData.query.search &&
-                searchData.query.search[0] &&
-                searchData.query.search[0].title;
+            const searchData = await fetchAiSource(searchUrl);
+            const candidates = searchData?.query?.search || [];
+            const topicTerms = getQuestionTerms(question);
+            const title = detailed && topicTerms.length
+                ? candidates.map((item, index) => ({
+                    title: item.title,
+                    index,
+                    score: countMatchingTerms(topicTerms, item.title || '')
+                })).filter(item => item.score > 0)
+                    .sort((first, second) => second.score - first.score || first.index - second.index)[0]?.title
+                : candidates[0]?.title;
 
             if (!title) return null;
 
@@ -1715,12 +1976,7 @@ document.addEventListener('DOMContentLoaded', function() {
             extractUrl.searchParams.set('format', 'json');
             extractUrl.searchParams.set('origin', '*');
 
-            const extractResponse = await fetch(extractUrl.toString(), { credentials: 'omit' });
-            if (!extractResponse.ok) {
-                throw new Error('Wikipedia article request failed.');
-            }
-
-            const extractData = await extractResponse.json();
+            const extractData = await fetchAiSource(extractUrl);
             const pages = extractData && extractData.query && extractData.query.pages
                 ? Object.values(extractData.query.pages)
                 : [];
@@ -1751,40 +2007,560 @@ document.addEventListener('DOMContentLoaded', function() {
             return `Detailed knowledge Answer For Your search" ${question}"\n\n${detailedText}${wasTruncated ? '\n\n"Browsing for more"' : ''}.`;
         };
 
-        const resolveAiAnswer = async (question, options = {}) => {
-            const isAdvanced = options.advanced === true;
-            const conversationAnswer = getConversationAnswer(question, isAdvanced);
-            const isConversational = /^(hi|hello|hey|namaste|hlo|jai|jai hind|jai maharana|thanks|thank you|dhanyavaad|shukriya|how are you|how r u|how r u doing|how r u feeling|can you help me|can u help me|can u help|can you help)[?.!]*$/i
-                .test(normalizeUserQuery(question));
-            if (conversationAnswer && (!isAdvanced || isConversational)) return conversationAnswer;
-
-            const calculationAnswer = getSimpleCalculationAnswer(question, isAdvanced);
-            if (calculationAnswer) return calculationAnswer;
-
-            const bestMatch = getBestKeywordMatch(aiAnswers, question);
-
-            if (!isAdvanced && bestMatch && isPratapHistoryQuestion(question)) {
-                return getAiAnswer(question);
-            }
-
+        // These public APIs allow cross-origin requests. The visitor's query is sent
+        // directly to the relevant provider; never interpret provider output as HTML.
+        const fetchAiSource = async (url, format = 'json', timeoutMs = 8000) => {
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
             try {
-                const wikiTopic = await fetchWikipediaTopic(question, isAdvanced);
-                const wikiAnswer = wikiTopic ? buildWikipediaAnswer(question, wikiTopic, isAdvanced) : null;
+                const response = await fetch(url.toString(), {
+                    credentials: 'omit', signal: controller.signal, redirect: 'error'
+                });
+                if (response.status === 404) return null;
+                if (!response.ok) {
+                    const error = new Error(`Request failed (${response.status})`);
+                    error.status = response.status;
+                    throw error;
+                }
+                return format === 'text' ? await response.text() : await response.json();
+            } finally {
+                window.clearTimeout(timeout);
+            }
+        };
 
-                if (wikiAnswer) {
-                    return wikiAnswer;
+        const sanitizeAiReference = reference => {
+            if (!reference || typeof reference.label !== 'string' || typeof reference.url !== 'string' || reference.url.length > 2048) return null;
+            try {
+                const url = new URL(reference.url);
+                const host = url.hostname.toLowerCase().replace(/\.$/, '');
+                if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+                    host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') ||
+                    /^[\d.]+$/.test(host) || host.includes(':')) return null;
+                const label = reference.label.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+                if (!label) return null;
+                return { label, url: url.href, kind: reference.kind === 'book' ? 'book' : 'web' };
+            } catch (error) {
+                return null;
+            }
+        };
+
+        const addAiReference = (references, reference) => {
+            if (!Array.isArray(references) || references.length >= 8) return;
+            const safe = sanitizeAiReference(reference);
+            if (safe && !references.some(item => item.url === safe.url)) references.push(safe);
+        };
+
+        const addBookReference = (references, book) => {
+            if (!book || typeof book.title !== 'string' || typeof book.key !== 'string' ||
+                !/^\/(?:works\/OL\d+W|books\/OL\d+M)$/.test(book.key)) return;
+            const author = Array.isArray(book.author_name) && typeof book.author_name[0] === 'string'
+                ? ` — ${book.author_name[0]}` : '';
+            addAiReference(references, { label: `${book.title}${author}`, url: `https://openlibrary.org${book.key}`, kind: 'book' });
+        };
+
+        const getMathExpression = question => {
+            let expression = question.trim()
+                .replace(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:calculate|evaluate|compute|solve|find(?: the value of)?|what(?:'s| is)(?: the value of)?)\s+/i, '')
+                .replace(/[?=]\s*$/, '').trim();
+            expression = expression.replace(/^(?:the\s+)?square root of\s+([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/i, 'sqrt($1)');
+            expression = expression.replace(/\bmultiplied by\b|\btimes\b/gi, '*')
+                .replace(/\bdivided by\b/gi, '/').replace(/\bplus\b/gi, '+')
+                .replace(/\bminus\b/gi, '-').replace(/×/g, '*').replace(/÷/g, '/')
+                .replace(/(\d|\))\s*x\s*(?=\d|\()/gi, '$1 * ');
+            // Restrict the web service to ordinary numeric expressions and common functions.
+            if (expression.length > 180 || !/\d/.test(expression) || /[^\d\s.+\-*/^%(),a-z]/i.test(expression)) return null;
+            const words = expression.match(/[a-z]+/gi) || [];
+            if (words.some(word => !/^(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|abs|round|floor|ceil|pi|e|exp)$/i.test(word))) return null;
+            if (!/[+*/^%()\-]/.test(expression)) return null;
+            return expression;
+        };
+
+        // Evaluate simple decimal arithmetic exactly, even if the web service is unavailable.
+        const getLocalArithmeticAnswer = expression => {
+            const match = expression.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([+*/-])\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/);
+            if (!match || typeof BigInt !== 'function') return null;
+            const parseDecimal = text => {
+                const negative = text.startsWith('-');
+                const unsigned = text.replace(/^[+-]/, '');
+                const [whole, fraction = ''] = unsigned.split('.');
+                const value = BigInt(`${whole || '0'}${fraction}`);
+                return { value: negative ? -value : value, scale: fraction.length };
+            };
+            const formatDecimal = (value, scale) => {
+                const negative = value < 0n;
+                const digits = (negative ? -value : value).toString().padStart(scale + 1, '0');
+                const whole = scale ? digits.slice(0, -scale) : digits;
+                const fraction = scale ? digits.slice(-scale).replace(/0+$/, '') : '';
+                return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
+            };
+            const left = parseDecimal(match[1]);
+            const right = parseDecimal(match[3]);
+            const operator = match[2];
+            let value;
+            let scale;
+            if (operator === '+' || operator === '-') {
+                scale = Math.max(left.scale, right.scale);
+                const first = left.value * 10n ** BigInt(scale - left.scale);
+                const second = right.value * 10n ** BigInt(scale - right.scale);
+                value = operator === '+' ? first + second : first - second;
+            } else if (operator === '*') {
+                value = left.value * right.value;
+                scale = left.scale + right.scale;
+            } else {
+                if (right.value === 0n) return 'Division by zero is undefined.';
+                let numerator = left.value * 10n ** BigInt(right.scale);
+                let denominator = right.value * 10n ** BigInt(left.scale);
+                if (denominator < 0n) { numerator = -numerator; denominator = -denominator; }
+                let a = numerator < 0n ? -numerator : numerator;
+                let b = denominator;
+                while (b !== 0n) { const remainder = a % b; a = b; b = remainder; }
+                numerator /= a;
+                denominator /= a;
+                let twos = 0;
+                let fives = 0;
+                while (denominator % 2n === 0n) { denominator /= 2n; twos++; }
+                while (denominator % 5n === 0n) { denominator /= 5n; fives++; }
+                if (denominator !== 1n) return null;
+                scale = Math.max(twos, fives);
+                if (scale > 180) return null;
+                value = numerator * 2n ** BigInt(scale - twos) * 5n ** BigInt(scale - fives);
+            }
+            return `${expression} = ${formatDecimal(value, scale)}`;
+        };
+
+        const lookupMath = async expression => {
+            const url = new URL('https://api.mathjs.org/v4/');
+            url.searchParams.set('expr', expression);
+            const result = await fetchAiSource(url, 'text');
+            if (!result || /^(?:error|syntaxerror|typeerror)/i.test(result.trim())) return null;
+            return `${expression} = ${result.trim()}\n\nSource: math.js web service`;
+        };
+
+        const getDictionaryWord = question => {
+            const match = question.trim().match(/^(?:(?:define|definition of|meaning of|dictionary|look up|lookup)\s+|what does\s+|what(?:'s| is)\s+(?:(?:the|a)\s+)?(?:meaning|definition)\s+of\s+)(?:the word\s+)?["']?([a-z]+(?:[-'][a-z]+)*)["']?(?:\s+mean)?[?.!]*$/i);
+            return match ? match[1] : null;
+        };
+
+        const lookupDictionary = async (word, references = null) => {
+            const endpoint = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`;
+            const data = await fetchAiSource(endpoint);
+            if (!Array.isArray(data) || !data.length) return null;
+            const entry = data[0];
+            const meanings = (entry.meanings || []).flatMap(meaning =>
+                (meaning.definitions || []).slice(0, 2).map(definition =>
+                    `${meaning.partOfSpeech || 'meaning'}: ${definition.definition}${definition.example ? `\nExample: ${definition.example}` : ''}`)
+            ).slice(0, 4);
+            if (!meanings.length) return null;
+            addAiReference(references, { label: `Free Dictionary: ${entry.word || word}`, url: endpoint, kind: 'web' });
+            if (Array.isArray(entry.sourceUrls)) {
+                entry.sourceUrls.slice(0, 2).forEach(url => addAiReference(references, { label: `Definition of ${entry.word || word}`, url, kind: 'web' }));
+            }
+            const license = entry.license?.name ? ` · ${entry.license.name}${entry.license.url ? ` (${entry.license.url})` : ''}` : '';
+            const source = Array.isArray(entry.sourceUrls) && typeof entry.sourceUrls[0] === 'string' ? ` · ${entry.sourceUrls[0]}` : '';
+            return `${entry.word || word}${entry.phonetic ? ` (${entry.phonetic})` : ''}\n\n${meanings.join('\n\n')}\n\nSource: Free Dictionary API${license}${source}`;
+        };
+
+        const getBookQuery = question => {
+            if (!/\b(?:books?|novels?|authors?|isbn)\b/i.test(question)) return null;
+            return question.replace(/^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?/i, '')
+                .replace(/^(?:who (?:wrote|is the author of)|author of)\s+(?:(?:the|a)\s+)?(?:book|novel)\s+/i, '')
+                .replace(/^(?:find|search for|show me|give me|recommend(?: me)?|suggest(?: me)?|list|what are|tell me about)\s+/i, '')
+                .replace(/^(?:what|which)\s+(?:are\s+)?(?=books?\b|novels?\b)/i, '')
+                .replace(/\b(?:books?|novels?)\s+(?:about|on|by|titled|called)\s+/i, '')
+                .replace(/^(?:books?|novels?)\s*/i, '').replace(/[?!]+$/, '').trim();
+        };
+
+        const lookupBooks = async (query, references = null) => {
+            const url = new URL('https://openlibrary.org/search.json');
+            url.searchParams.set('q', query);
+            url.searchParams.set('fields', 'key,title,author_name,first_publish_year');
+            url.searchParams.set('limit', '5');
+            const data = await fetchAiSource(url);
+            const books = (data?.docs || []).filter(book => typeof book.title === 'string').slice(0, 5);
+            if (!books.length) return null;
+            books.forEach(book => addBookReference(references, book));
+            return `Book matches for “${query}”:\n\n${books.map((book, i) =>
+                `${i + 1}. ${book.title}${Array.isArray(book.author_name) && book.author_name.length ? ` — ${book.author_name.slice(0, 3).join(', ')}` : ''}${book.first_publish_year ? ` (${book.first_publish_year})` : ''}`
+            ).join('\n')}\n\nThese are catalog matches, not full books.\n\nSource: Open Library`;
+        };
+
+        const lookupDuckDuckGo = async question => {
+            const url = new URL('https://api.duckduckgo.com/');
+            url.searchParams.set('q', question);
+            url.searchParams.set('format', 'json');
+            url.searchParams.set('no_html', '1');
+            url.searchParams.set('no_redirect', '1');
+            url.searchParams.set('skip_disambig', '1');
+            const data = await fetchAiSource(url);
+            const answer = data?.AbstractText || data?.Answer || data?.Definition;
+            if (typeof answer !== 'string' || !answer.trim()) return null;
+            const source = data.AbstractText ? data.AbstractSource : data.Answer ? '' : data.DefinitionSource || '';
+            const facts = Array.isArray(data.Infobox?.content)
+                ? data.Infobox.content
+                    .filter(item => typeof item.label === 'string' && typeof item.value === 'string' && item.label.length <= 60 && item.value.length <= 200 && !/^(?:wikidata|instance of|article_title|template_name)/i.test(item.label))
+                    .slice(0, 8).map(item => `${item.label}: ${item.value}`)
+                : [];
+            return {
+                title: typeof data.Heading === 'string' ? data.Heading.trim() : '',
+                text: answer.trim(), facts, source,
+                url: data.AbstractText ? data.AbstractURL || '' : data.Answer ? '' : data.DefinitionURL || ''
+            };
+        };
+
+        const normalizeTopicTitle = title => (title || '').normalize('NFKC').toLowerCase()
+            .replace(/[_\s]+/g, ' ').replace(/[^\p{L}\p{N} ]/gu, '').trim();
+
+        const getQuestionTerms = question => {
+            const stopWords = new Set(['the', 'and', 'what', 'when', 'where', 'which', 'with', 'about', 'explain', 'describe', 'tell', 'from', 'into', 'have', 'does', 'that', 'this', 'their', 'your', 'more', 'detail', 'history', 'happened', 'after', 'before', 'what', 'who', 'why', 'how', 'was', 'were', 'did', 'for', 'are', 'battle', 'war', 'strategy', 'happens', 'please', 'maharana']);
+            return [...new Set(normalizeTopicTitle((question || '').replace(/['’]s\b/gi, '')).split(' ')
+                .filter(word => word.length >= 3 && !stopWords.has(word)))];
+        };
+
+        const countMatchingTerms = (terms, text) => {
+            const words = new Set(normalizeTopicTitle(text).split(' ').filter(Boolean));
+            return terms.filter(term => [...words].some(word => word === term ||
+                (word.length >= 5 && term.length >= 5 && (word.startsWith(term) || term.startsWith(word))))).length;
+        };
+
+        const addRelatedBookReferences = async (topic, references) => {
+            if (!Array.isArray(references) || typeof topic !== 'string' || topic.length < 3 || topic.length > 120 || /\([^)]*\)/.test(topic)) return;
+            const terms = normalizeTopicTitle(topic.replace(/\([^)]*\)/g, ''))
+                .split(' ').filter(word => word.length >= 3 && !['the', 'and', 'for'].includes(word));
+            if (!terms.length || (terms.length === 1 && terms[0].length < 5)) return;
+            const url = new URL('https://openlibrary.org/search.json');
+            url.searchParams.set('q', topic);
+            url.searchParams.set('fields', 'key,title,author_name');
+            url.searchParams.set('limit', '8');
+            try {
+                const data = await fetchAiSource(url, 'json', 3500);
+                const books = Array.isArray(data?.docs) ? data.docs : [];
+                let added = 0;
+                for (const book of books) {
+                    const words = normalizeTopicTitle(book?.title || '').split(' ');
+                    if (!terms.every(term => words.includes(term))) continue;
+                    const before = references.length;
+                    addBookReference(references, book);
+                    if (references.length > before && ++added >= 2) break;
                 }
             } catch (error) {
-                console.error('AI knowledge lookup failed', error);
+                console.error('Related book lookup failed', error);
+            }
+        };
+
+        const getDetailedSections = (extract, question, articleTitle) => {
+            const text = (extract || '').slice(0, 100000);
+            const headings = [...text.matchAll(/^={2,}\s*(.+?)\s*={2,}\s*$/gm)];
+            const ignored = /^(?:references|sources|notes|bibliography|further reading|external links|see also|citations|in popular culture|film and television)$/i;
+            const terms = getQuestionTerms(question).filter(term => countMatchingTerms([term], articleTitle) === 0);
+            const sections = headings.map((heading, index) => {
+                const title = heading[1].trim();
+                const body = text.slice(heading.index + heading[0].length, headings[index + 1]?.index ?? text.length).replace(/\s+/g, ' ').trim();
+                const headingScore = countMatchingTerms(terms, title);
+                const score = headingScore * 4 + countMatchingTerms(terms, body.slice(0, 5000));
+                return { title, body, score, headingScore, index };
+            }).filter(section => section.body.length >= 80 && !ignored.test(section.title) && (!terms.length || section.score > 0));
+            const bestScore = Math.max(0, ...sections.map(section => section.score));
+            const selected = sections.filter(section => !terms.length || section.score >= Math.max(1, Math.ceil(bestScore * 0.75)))
+                .sort((a, b) => b.score - a.score || a.index - b.index)
+                .slice(0, 4).sort((a, b) => a.index - b.index);
+            return selected.map(section => {
+                const sentences = section.body.match(/[^.!?]+(?:[.!?]+|$)/g) || [];
+                let excerpt = '';
+                const matchIndex = terms.length && !section.headingScore
+                    ? sentences.findIndex(sentence => countMatchingTerms(terms, sentence) > 0)
+                    : 0;
+                const start = matchIndex > 0 ? matchIndex - 1 : 0;
+                for (const sentence of sentences.slice(start, start + 4)) {
+                    const next = sentence.trim();
+                    if (excerpt && excerpt.length + next.length > 900) break;
+                    if (next.length > 900) break;
+                    excerpt += `${excerpt ? ' ' : ''}${next}`;
+                }
+                return excerpt ? `${section.title}:\n${excerpt}` : '';
+            }).filter(Boolean);
+        };
+
+        const mergeTopicSummaries = (duck, wiki, isAdvanced, question) => {
+            const sentences = [];
+            const sentenceLimit = isAdvanced ? 6 : 3;
+            const addSentences = text => {
+                const parts = (text || '').replace(/\s+/g, ' ').trim().match(/[^.!?]+(?:[.!?]+|$)/g) || [];
+                parts.forEach(part => {
+                    const sentence = part.trim();
+                    if (!sentence || sentences.length >= sentenceLimit) return;
+                    const words = new Set(normalizeTopicTitle(sentence).split(' ').filter(word => word.length > 2));
+                    const duplicate = sentences.some(existing => {
+                        const other = new Set(normalizeTopicTitle(existing).split(' ').filter(word => word.length > 2));
+                        const shared = [...words].filter(word => other.has(word)).length;
+                        return words.size && other.size && shared / Math.min(words.size, other.size) >= 0.8;
+                    });
+                    if (!duplicate) sentences.push(sentence);
+                });
+            };
+            if (duck) addSentences(duck.text);
+            if (wiki) addSentences(wiki.extract.split(/^={2,}\s*.+?\s*={2,}\s*$/m)[0]);
+            const title = (wiki && wiki.title) || (duck && duck.title) || '';
+            const facts = duck ? duck.facts.slice(0, isAdvanced ? 6 : 2) : [];
+            let answer = `${title ? `${title}: ` : ''}${sentences.join(' ')}`;
+            if (facts.length) answer += `\n\nKey details:\n${facts.map(fact => `- ${fact}`).join('\n')}`;
+            if (isAdvanced && wiki) {
+                const sections = getDetailedSections(wiki.extract, question, wiki.title);
+                if (sections.length) answer += `\n\nMore detail:\n\n${sections.join('\n\n')}`;
+                else answer += '\n\nI could not find additional article sections clearly related to your question.';
+            } else if (isAdvanced) {
+                answer += '\n\nA longer article could not be loaded for this question.';
+            }
+            const credits = [];
+            if (duck) credits.push(`Web search: DuckDuckGo${duck.source ? ` (${String(duck.source).replace(/[\r\n]+/g, ' ').slice(0, 80)})` : ''}`);
+            let duckUsesWikipedia = Boolean(duck && /^wikipedia$/i.test(String(duck.source || '')));
+            try {
+                if (duck?.url && new URL(duck.url).hostname === 'en.wikipedia.org') duckUsesWikipedia = true;
+            } catch (error) { /* An invalid source URL cannot establish attribution. */ }
+            if (wiki || duckUsesWikipedia) {
+                const articleUrl = wiki
+                    ? `https://en.wikipedia.org/wiki/${encodeURIComponent(wiki.title.replace(/ /g, '_'))}`
+                    : duck.url;
+                credits.push(`Wikipedia text: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)${articleUrl ? ` · ${articleUrl}` : ''}`);
+            }
+            if (credits.length) answer += `\n\nSource: ${credits.join(' · ')}`;
+            return answer;
+        };
+
+        // Original poems kept on the site so they can be read without an online lookup.
+        const kidsPoems = [
+            { title: 'Morning at My Window', topics: ['sun', 'sunshine', 'sunrise', 'morning'], lines: [
+                'The sun peeks through my window square,', 'And warms the sleepy morning air.',
+                'I stretch my arms and start to say,', 'Hello, bright world; hello, new day!'
+            ] },
+            { title: 'Moonlight on the Floor', topics: ['moon', 'moonlight'], lines: [
+                'A patch of moonlight finds my floor,', 'Then tiptoes gently to the door.',
+                'It rests beside my favorite chair,', 'A silver puddle waiting there.'
+            ] },
+            { title: 'A Pocket of Stars', topics: ['star', 'stars', 'starlight'], lines: [
+                'I count the stars above the trees,', 'While nighttime rustles in the breeze.',
+                'Though none can fit inside my hand,', 'Their tiny lights look bright and grand.'
+            ] },
+            { title: 'Rain on the Roof', topics: ['rain', 'rainy', 'rainfall'], lines: [
+                'Rain taps softly on the tiles,', 'And travels down the path for miles.',
+                'I wear my boots and take a peek:', 'A puddle splashes on my cheek!'
+            ] },
+            { title: 'After the Rain', topics: ['rainbow', 'rainbows'], lines: [
+                'The shower leaves; the clouds divide,', 'A band of colors stretches wide.',
+                'I point it out to someone near:', 'A rainbow makes the sky feel clear.'
+            ] },
+            { title: 'Cloud Shapes', topics: ['cloud', 'clouds', 'sky'], lines: [
+                'A cloud becomes a fuzzy bear,', 'Then turns into a floating chair.',
+                'I blink, and drifting out of view,', 'It finds a shape entirely new.'
+            ] },
+            { title: 'The Patient Seed', topics: ['seed', 'seeds', 'garden', 'gardening'], lines: [
+                'A tiny seed lies out of sight,', 'Drinking the rain, dreaming of light.',
+                'A tender leaf peeks up one day;', 'I cheer to see it find its way.'
+            ] },
+            { title: 'Flower by the Wall', topics: ['flower', 'flowers', 'blossom'], lines: [
+                'A flower grows beside the wall,', 'Not very wide, not very tall.',
+                'It opens when the morning glows', 'And closes when the cool wind blows.'
+            ] },
+            { title: 'The Shade Tree', topics: ['tree', 'trees', 'forest'], lines: [
+                'Our tree holds branches up so high,', 'They draw green patterns on the sky.',
+                'Below, its shade is wide and free:', 'A quiet reading place for me.'
+            ] },
+            { title: 'Butterfly Landing', topics: ['butterfly', 'butterflies'], lines: [
+                'A butterfly with painted wings', 'Rests on a leaf while summer sings.',
+                'I watch it from a step away;', 'It lifts and dances through the day.'
+            ] },
+            { title: 'Busy Little Bee', topics: ['bee', 'bees'], lines: [
+                'A bee goes visiting bloom by bloom,', 'Among the flowers near my room.',
+                'It gathers food and flies away;', 'I let it work in peace today.'
+            ] },
+            { title: 'A Bird at Breakfast', topics: ['bird', 'birds', 'sparrow'], lines: [
+                'A bird arrives outside at eight', 'And perches on the garden gate.',
+                'It sings a note, then turns its head,', 'As if to hear what I have said.'
+            ] },
+            { title: 'Cat in a Box', topics: ['cat', 'cats', 'kitten', 'kittens', 'animal', 'animals'], lines: [
+                'My cat has found a little box', 'And filled it up with paws and socks.',
+                'She blinks at me, then curls up tight;', 'Her cardboard castle fits just right.'
+            ] },
+            { title: 'Paws on the Path', topics: ['dog', 'dogs', 'puppy', 'puppies'], lines: [
+                'My dog and I walk down the lane;', 'He sniffs the grass after the rain.',
+                'We pause beneath a shady tree,', 'Then take the long way home for tea.'
+            ] },
+            { title: 'Elephant Steps', topics: ['elephant', 'elephants'], lines: [
+                'An elephant walks slowly past,', 'With careful steps, not rushed or fast.',
+                'Its trunk can reach and lift and sway,', 'A helpful tool throughout the day.'
+            ] },
+            { title: 'At the Seashore', topics: ['ocean', 'sea', 'beach', 'seashore'], lines: [
+                'A gentle wave rolls to my feet,', 'Then slips away in quick retreat.',
+                'I build a tower in the sand', 'And draw a doorway with my hand.'
+            ] },
+            { title: 'River Journey', topics: ['river', 'rivers', 'stream'], lines: [
+                'A river winds along its way,', 'Past reeds that sway throughout the day.',
+                'It carries sunlight past each tree,', 'And wanders onward toward the sea.'
+            ] },
+            { title: 'Mountain Morning', topics: ['mountain', 'mountains', 'hill'], lines: [
+                'The mountain wears a cap of cloud;', 'The breeze is soft, the birds are loud.',
+                'We climb a little, stop, and see', 'How wide the winding path can be.'
+            ] },
+            { title: 'The Sharing Bench', topics: ['friend', 'friends', 'friendship'], lines: [
+                'There is a bench beside our slide', 'With room for someone at my side.',
+                'A smile, a story, room for two:', 'That is how a friendship grew.'
+            ] },
+            { title: 'A Small Kind Thing', topics: ['kind', 'kindness', 'helping'], lines: [
+                'I pick the pencils from the floor', 'And hold a heavy classroom door.',
+                'A small kind thing can help a day', 'Feel a little brighter on its way.'
+            ] },
+            { title: 'Together at Home', topics: ['family', 'home', 'parents'], lines: [
+                'At home we share a meal and talk', 'Of things we noticed on our walk.',
+                'Some days are busy, some are slow;', 'Together is the place we grow.'
+            ] },
+            { title: 'The Question Box', topics: ['school', 'teacher', 'learning', 'study'], lines: [
+                'At school a question starts to grow:', 'How do the flowers seem to know?',
+                'We look and read, and then we see:', 'There is so much to learn with me.'
+            ] },
+            { title: 'A Paper Rocket', topics: ['space', 'rocket', 'imagination'], lines: [
+                'I fold a rocket out of white', 'And draw three windows shining bright.',
+                'Across my desk it takes a flight', 'To visit planets in the night.'
+            ] },
+            { title: 'A Quiet Goodnight', topics: ['bedtime', 'sleep', 'night'], lines: [
+                'My books are stacked; my shoes are near;', 'The house grows quiet, warm, and clear.',
+                'I close my eyes and breathe in slow;', 'Tomorrow has its own hello.'
+            ] },
+            { title: 'A Brave Small Step', topics: ['brave', 'bravery', 'courage'], lines: [
+                'A brave small step can start with fear,', 'And someone kind can stand quite near.',
+                'I try, I pause, I try once more;', 'Each little step can open a door.'
+            ] },
+            { title: 'The Story of Pratap', topics: ['pratap', 'mewar', 'maharana pratap'], lines: [
+                'In Mewar hills, a story grew', 'Of holding steady, seeing through.',
+                'We learn from history, ask, and read', 'Of courage joined with thoughtful deed.'
+            ] },
+            { title: 'Chetak in the Hills', topics: ['chetak', 'horse', 'horses'], lines: [
+                'Chetak is remembered still', 'In stories carried hill to hill.',
+                'A tale of loyalty and care,', 'A friendship people love to share.'
+            ] }
+        ];
+        const previousKidsPoemChoices = { simple: [], advanced: [] };
+
+        const isKidsPoemRequest = question => {
+            const title = question.trim().replace(/[?.!]+$/, '').toLowerCase();
+            if (kidsPoems.some(poem => poem.title.toLowerCase() === title)) return true;
+            if (/^(?:what (?:is|are)|define)\s+(?:a |the )?(?:poems?|poetry|rhymes?)[?.!]*$/i.test(question.trim())) return false;
+            return /\b(?:poems?|poetry|rhymes?)\b/i.test(question) &&
+                !/\b(?:who wrote|who writes|author|written by|meaning|analysis|analy[sz]e|explain|definition|history of|translate|poems? by|rhymes? by)\b/i.test(question);
+        };
+
+        const getKidsPoemAnswer = (question, isAdvanced = false) => {
+            const normalized = ` ${question.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+            const showAll = /\ball\b/i.test(question);
+            const match = kidsPoems.find(poem => normalized.includes(` ${poem.title.toLowerCase()} `)) ||
+                kidsPoems.find(poem => poem.topics.some(topic => normalized.includes(` ${topic} `)));
+            if (match && !showAll) return `${match.title}\n\n${match.lines.join('\n')}`;
+            const genericWords = new Set(['a', 'an', 'the', 'i', 'me', 'my', 'you', 'your', 'can', 'could', 'would', 'please', 'give', 'show', 'tell', 'read', 'share', 'write', 'make', 'find', 'want', 'like', 'need', 'another', 'different', 'new', 'more', 'some', 'any', 'one', 'best', 'nice', 'good', 'short', 'long', 'little', 'lovely', 'beautiful', 'fun', 'funny', 'simple', 'advanced', 'mode', 'in', 's', 'children', 'child', 'kids', 'kid', 'baby', 'toddler', 'toddlers', 'son', 'daughter', 'sister', 'brother', 'boy', 'boys', 'girl', 'girls', 'age', 'aged', 'year', 'years', 'old', 'nursery', 'popular', 'famous', 'favorite', 'favourite', 'top', 'random', 'randomly', 'choose', 'recommend', 'suggest', 'recite', 'list', 'topics', 'choices', 'available', 'collection', 'titles', 'options', 'all', 'for', 'to', 'of', 'on', 'about', 'poem', 'poems', 'poetry', 'rhyme', 'rhymes']);
+            const specificWords = normalized.trim().split(' ').filter(word => word && !/^\d+$/.test(word) && !genericWords.has(word));
+            if (!showAll && specificWords.length) {
+                return 'I do not have a saved poem on that topic yet. Try asking for a poem about a rainbow, a dog, friendship, or courage. You can also ask for the poem list.';
+            }
+            const shuffled = kidsPoems.map(poem => poem.title);
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            const mode = isAdvanced ? 'advanced' : 'simple';
+            const count = showAll ? shuffled.length : Math.min(isAdvanced ? 10 : 3, shuffled.length);
+            const previous = previousKidsPoemChoices[mode];
+            if (!showAll && previous.length === count && count < shuffled.length &&
+                shuffled.slice(0, count).every(title => previous.includes(title))) {
+                [shuffled[0], shuffled[count]] = [shuffled[count], shuffled[0]];
+            }
+            const choices = shuffled.slice(0, count);
+            if (!showAll) previousKidsPoemChoices[mode] = choices;
+            return { kind: 'poemChoices', text: `Here are ${count} original poems and rhymes. Choose one to read:`, choices };
+        };
+
+        const resolveAiAnswer = async (question, options = {}) => {
+            if (isKidsPoemRequest(question)) return getKidsPoemAnswer(question, options.advanced === true);
+            const isAdvanced = options.advanced === true;
+            const references = Array.isArray(options.references) ? options.references : null;
+            const isConversational = /^(hi|hello|hey|namaste|hlo|jai|jai hind|jai maharana|thanks|thank you|dhanyavaad|shukriya|how are you|how r u|how r u doing|how r u feeling|can you help me|can u help me|can u help|can you help)[?.!]*$/i.test(normalizeUserQuery(question));
+            if (isConversational) return getConversationAnswer(question, options.advanced === true);
+
+            const expression = getMathExpression(question);
+            const word = getDictionaryWord(question);
+            const bookQuery = getBookQuery(question);
+            if (expression || word || bookQuery !== null) {
+                const localAnswer = expression ? getLocalArithmeticAnswer(expression) : null;
+                if (localAnswer) return localAnswer;
+                const label = expression ? 'math.js' : word ? 'Free Dictionary' : 'Open Library';
+                if (bookQuery === '') return 'Please include a title, author, or topic to search for books.';
+                try {
+                    const result = expression ? await lookupMath(expression) : word ? await lookupDictionary(word, references) : await lookupBooks(bookQuery, references);
+                    if (result) {
+                        if (expression) {
+                            const url = new URL('https://api.mathjs.org/v4/');
+                            url.searchParams.set('expr', expression);
+                            addAiReference(references, { label: 'Calculation with math.js', url: url.href, kind: 'web' });
+                        }
+                        return result;
+                    }
+                    return `No ${label} result was found. Please check your ${expression ? 'expression' : word ? 'word' : 'book search'} and try again.`;
+                } catch (error) {
+                    console.error(`${label} lookup failed`, error);
+                    if (expression && error.status === 400) return 'I could not evaluate that expression. Please check it and try again.';
+                    return `${label} is unavailable right now. Please check your connection and try again.`;
+                }
             }
 
-            if (isAdvanced) {
-                return 'I could not load this article for this topic. error: ' + (error && error.message ? error.message : 'unknown') + '\n\n' + buildAdvancedFallbackAnswer(question);
+            const [duckResult, wikiResult] = await Promise.allSettled([
+                lookupDuckDuckGo(question), fetchWikipediaTopic(question, isAdvanced)
+            ]);
+            if (duckResult.status === 'rejected') console.error('DuckDuckGo lookup failed', duckResult.reason);
+            if (wikiResult.status === 'rejected') console.error('Wikipedia lookup failed', wikiResult.reason);
+            const questionTerms = getQuestionTerms(question);
+            const matchesQuestion = text => !isAdvanced || !questionTerms.length || countMatchingTerms(questionTerms, text) > 0;
+            const duckCandidate = duckResult.status === 'fulfilled' ? duckResult.value : null;
+            const wikiCandidate = wikiResult.status === 'fulfilled' ? wikiResult.value : null;
+            const duck = duckCandidate && matchesQuestion(duckCandidate.title || duckCandidate.text) ? duckCandidate : null;
+            const wiki = wikiCandidate && matchesQuestion(wikiCandidate.title) ? wikiCandidate : null;
+            const answerWithReferences = async (selectedDuck, selectedWiki) => {
+                const answer = mergeTopicSummaries(selectedDuck, selectedWiki, isAdvanced, question);
+                if (references) {
+                    if (selectedWiki) {
+                        const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(selectedWiki.title.replace(/ /g, '_'))}`;
+                        addAiReference(references, { label: selectedWiki.title, url, kind: 'web' });
+                    }
+                    if (selectedDuck?.url) {
+                        addAiReference(references, { label: `${selectedDuck.title || 'Result'}${selectedDuck.source ? ` — ${selectedDuck.source}` : ''}`, url: selectedDuck.url, kind: 'web' });
+                    }
+                    await addRelatedBookReferences(selectedWiki?.title || selectedDuck?.title, references);
+                }
+                return answer;
+            };
+            if (duck && wiki) {
+                const duckTitle = normalizeTopicTitle(duck.title);
+                const wikiTitle = normalizeTopicTitle(wiki.title);
+                let linkedTitle = '';
+                try {
+                    const linkedUrl = new URL(duck.url);
+                    if (linkedUrl.hostname === 'en.wikipedia.org' && linkedUrl.pathname.startsWith('/wiki/')) {
+                        linkedTitle = normalizeTopicTitle(decodeURIComponent(linkedUrl.pathname.slice(6)));
+                    }
+                } catch (error) { /* An absent or invalid link cannot establish a match. */ }
+                if (wikiTitle && (duckTitle === wikiTitle || linkedTitle === wikiTitle)) {
+                    return answerWithReferences(duck, wiki);
+                }
+                if (duckTitle && wikiTitle) {
+                    return `I found different possible matches: “${duck.title}” and “${wiki.title}”. Please add more detail so I can identify the right topic.`;
+                }
+                return answerWithReferences(null, wiki);
             }
-
-            return 'I can answer inside this chat. Try asking about Maharana Pratap, Haldighati, Chetak, Mewar, or type a clear topic name for a general answer.';
+            if (duck || wiki) return answerWithReferences(duck, wiki);
+            if (!isAdvanced && isPratapHistoryQuestion(question)) {
+                return getAiAnswer(question);
+            }
+            return duckResult.status === 'rejected' || wikiResult.status === 'rejected'
+                ? 'Online lookup is unavailable right now. Please check your connection and try again.'
+                : 'I could not find a reliable answer for that query. Try a specific topic, or ask for a definition, calculation, or book search.';
         };
         const resetAiChat = () => {
+            stopAiTyping();
             aiRequestToken += 1;
             setAiFormBusy(false);
             aiWindow.setAttribute('aria-busy', 'false');
@@ -1796,6 +2572,28 @@ document.addEventListener('DOMContentLoaded', function() {
             addAiWelcomeMessage();
             aiInput.value = '';
             renderAiHistory();
+        };
+
+        const applyClearedAiHistory = keepHistoryOpen => {
+            const draft = aiInput.value;
+            aiConversations = [];
+            resetAiChat();
+            aiInput.value = draft;
+            if (keepHistoryOpen) setAiHistoryOpen(true);
+        };
+
+        const clearAiHistory = () => {
+            if (!aiConversations.length) return;
+            try {
+                window.localStorage.removeItem(aiHistoryStorageKey);
+            } catch (error) {
+                console.error('Unable to clear AI chat history', error);
+                if (aiHistoryStatus) aiHistoryStatus.textContent = 'Could not clear saved history. Please try again.';
+                return;
+            }
+            applyClearedAiHistory(true);
+            if (aiHistoryStatus) aiHistoryStatus.textContent = 'Chat history cleared.';
+            if (aiHistoryClose) aiHistoryClose.focus();
         };
 
         const getImageSearchTopic = question => {
@@ -1876,14 +2674,134 @@ document.addEventListener('DOMContentLoaded', function() {
                 .slice(0, 4);
         };
 
-        const askAi = async (question, attachments = []) => {
+        const getPersonTopic = question => {
+            const text = question.trim().replace(/[?.!]+$/, '').trim();
+            if (!text || text.length > 100 || /\b(?:and|versus|vs|compare|father|mother|parents?|wife|husband|spouse|son|daughter|children|brother|sister|successor|predecessor|killed|assassinated|defeated|won)\b/i.test(text)) return null;
+            const match = text.match(/^(?:who (?:is|was)|when did|where did|why did|how did|what did|what (?:are|were)|tell me about|information about|give me information about|biography of|life of|history of|what about|about|describe)\s+(.+)$/i) ||
+                text.match(/^what (?:is|was)\s+(?:the\s+)?(?:contribution|role|legacy|story|history) of\s+(.+)$/i) ||
+                text.match(/^what (?:is|was)\s+(.+?)\s+(?:famous|known) for$/i);
+            const topic = match ? match[1].trim() : text;
+            if (!/^[\p{L}\p{M} .'’-]+$/u.test(topic) || topic.split(/\s+/).length > 7) return null;
+            if (!match && /^(?:who|what|when|where|why|how|which|whose|define|calculate|evaluate|compute|list|find|show|give|explain|describe)\b/i.test(topic)) return null;
+            return topic;
+        };
+
+        const getPersonTopicForAnswer = question => {
+            if (getMathExpression(question) || getDictionaryWord(question) || getBookQuery(question) !== null) return null;
+            return getPersonTopic(question);
+        };
+
+        const getPersonImages = async topic => {
+            if (!topic) return [];
+            const wikiUrl = new URL('https://en.wikipedia.org/w/api.php');
+            wikiUrl.searchParams.set('action', 'query');
+            wikiUrl.searchParams.set('generator', 'search');
+            wikiUrl.searchParams.set('gsrsearch', topic);
+            wikiUrl.searchParams.set('gsrnamespace', '0');
+            wikiUrl.searchParams.set('gsrlimit', '1');
+            wikiUrl.searchParams.set('prop', 'pageimages|categories');
+            wikiUrl.searchParams.set('piprop', 'thumbnail|name');
+            wikiUrl.searchParams.set('pithumbsize', '480');
+            wikiUrl.searchParams.set('pilicense', 'free');
+            wikiUrl.searchParams.set('cllimit', 'max');
+            wikiUrl.searchParams.set('format', 'json');
+            wikiUrl.searchParams.set('origin', '*');
+            const data = await fetchAiSource(wikiUrl, 'json', 5000);
+            const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+            const page = pages.find(item => item && item.title && item.pageimage && item.thumbnail?.source);
+            if (!page || !isAllowedAiImageSource(page.thumbnail.source)) return [];
+
+            const titleWords = normalizeTopicTitle(page.title).split(' ').filter(word => word.length > 1);
+            const topicWords = normalizeTopicTitle(topic.replace(/['’]s\b/gi, '')).split(' ').filter(word => word.length > 1 && !['the', 'of'].includes(word));
+            const allPresent = (first, second) => first.length > 0 && first.every(word => second.includes(word));
+            if (!allPresent(titleWords, topicWords) && !allPresent(topicWords, titleWords)) return [];
+            const isPerson = (page.categories || []).some(category =>
+                /^Category:(?:Living people|\d{1,4}(?: BC)? (?:births|deaths)|Year of birth (?:missing|unknown)|Year of death (?:missing|unknown))(?:\b|$)/i.test(category.title || '')
+            );
+            if (!isPerson) return [];
+
+            const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php');
+            commonsUrl.searchParams.set('action', 'query');
+            commonsUrl.searchParams.set('prop', 'imageinfo');
+            commonsUrl.searchParams.set('titles', `File:${page.pageimage}`);
+            commonsUrl.searchParams.set('iiprop', 'url|extmetadata|sha1');
+            commonsUrl.searchParams.set('format', 'json');
+            commonsUrl.searchParams.set('origin', '*');
+            const searchUrl = new URL('https://commons.wikimedia.org/w/api.php');
+            searchUrl.searchParams.set('action', 'query');
+            searchUrl.searchParams.set('generator', 'search');
+            searchUrl.searchParams.set('gsrsearch', page.title);
+            searchUrl.searchParams.set('gsrnamespace', '6');
+            searchUrl.searchParams.set('gsrlimit', '12');
+            searchUrl.searchParams.set('prop', 'imageinfo');
+            searchUrl.searchParams.set('iiprop', 'url|extmetadata|sha1');
+            searchUrl.searchParams.set('iiurlwidth', '360');
+            searchUrl.searchParams.set('format', 'json');
+            searchUrl.searchParams.set('origin', '*');
+
+            const [primaryResult, additionalResult] = await Promise.allSettled([
+                fetchAiSource(commonsUrl, 'json', 5000), fetchAiSource(searchUrl, 'json', 5000)
+            ]);
+            const getFiles = result => result.status === 'fulfilled' && result.value?.query?.pages
+                ? Object.values(result.value.query.pages) : [];
+            const makeImage = (file, thumbnail, name) => {
+                const info = file?.imageinfo?.[0];
+                const metadata = info?.extmetadata || {};
+                const artist = cleanCommonsMetadata(metadata.Artist?.value).slice(0, 120);
+                const license = cleanCommonsMetadata(metadata.LicenseShortName?.value).slice(0, 80);
+                const attributionRequired = /^true$/i.test(metadata.AttributionRequired?.value || '') || !/\b(?:public domain|cc0)\b/i.test(license);
+                if (!info || !isAllowedAiImageSource(thumbnail) || !isAllowedCommonsSourcePage(info.descriptionurl) || !license ||
+                    (attributionRequired && !artist)) return null;
+                return {
+                    kind: 'person', subject: page.title, name, src: thumbnail,
+                    fullSrc: isAllowedAiImageSource(info.url) ? info.url : '',
+                    sourceUrl: info.descriptionurl, artist, license,
+                    imageHash: typeof info.sha1 === 'string' ? info.sha1 : ''
+                };
+            };
+            const primaryFile = getFiles(primaryResult).find(file => file.imageinfo?.[0]);
+            const primary = makeImage(primaryFile, page.thumbnail.source, `Image associated with ${page.title}`);
+            const subjectWords = normalizeTopicTitle(page.title).split(' ').filter(word => word.length > 1);
+            const additional = getFiles(additionalResult)
+                .sort((first, second) => (first.index || 0) - (second.index || 0))
+                .filter(file => {
+                    const name = (file.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+                    const words = normalizeTopicTitle(name.replace(/['’]s\b/gi, '')).split(' ');
+                    return subjectWords.length > 0 && subjectWords.every(word => words.includes(word)) &&
+                        !/\b(?:poster|newspaper|stamp|coin|book|signature|map|flag|logo|school|university|hospital|airport|railway|road|building|museum|memorial|tomb)\b/i.test(name);
+                })
+                .map(file => {
+                    const caption = file.title.replace(/^File:/i, '').replace(/_/g, ' ').replace(/\.[^.]+$/, '').slice(0, 120);
+                    return makeImage(file, file.imageinfo?.[0]?.thumburl, caption);
+                })
+                .filter(Boolean);
+            const images = [];
+            const hashes = new Set();
+            const sources = new Set();
+            [primary, ...additional].filter(Boolean).forEach(image => {
+                if (images.length >= 3 || sources.has(image.sourceUrl) || (image.imageHash && hashes.has(image.imageHash))) return;
+                images.push(image);
+                sources.add(image.sourceUrl);
+                if (image.imageHash) hashes.add(image.imageHash);
+            });
+            return images;
+        };
+
+        const portraitMatchesAnswer = (portrait, answer) => {
+            if (!portrait || typeof answer !== 'string') return false;
+            const heading = answer.split('\n')[0].match(/^([^:]{1,120}):\s/);
+            return Boolean(heading && normalizeTopicTitle(heading[1]) === normalizeTopicTitle(portrait.subject));
+        };
+
+        const askAi = async (question, attachments = [], options = {}) => {
             const cleanQuestion = (question || '').toString().trim();
             if (!cleanQuestion && attachments.length === 0) return;
             const submittedQuestion = cleanQuestion || 'Please help me with the attached image(s).';
+            const asksForKidsPoem = attachments.length === 0 && isKidsPoemRequest(submittedQuestion);
             const asksForImageGeneration = attachments.length === 0 &&
                 /\b(generate|create|make|draw|design|produce)\b/i.test(submittedQuestion) &&
                 /\b(images?|photos?|pictures?|artwork|illustrations?|drawings?)\b/i.test(submittedQuestion);
-            const asksForImages = attachments.length === 0 &&
+            const asksForImages = !asksForKidsPoem && attachments.length === 0 &&
                 (/\b(images?|photos?|pictures?|wallpapers?)\b/i.test(submittedQuestion) || asksForImageGeneration);
 
             // Defensive: also block inside AI flow (voice + prompt clicks)
@@ -1892,6 +2810,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            stopAiTyping();
             if (!currentConversationId) {
                 createAiConversation(submittedQuestion);
             }
@@ -1900,14 +2819,18 @@ document.addEventListener('DOMContentLoaded', function() {
             if (welcomeMessage) welcomeMessage.remove();
             addAiMessage('You', submittedQuestion, 'user', { images: attachments });
             persistAiMessage('user', submittedQuestion, '', attachments);
-            aiInput.value = '';
-            pendingAiImages.splice(0, pendingAiImages.length);
-            updateAiAttachmentPreview();
-            if (aiAttachmentStatus) aiAttachmentStatus.textContent = '';
+            if (!options.preserveComposer) {
+                aiInput.value = '';
+                pendingAiImages.splice(0, pendingAiImages.length);
+                updateAiAttachmentPreview();
+                if (aiAttachmentStatus) aiAttachmentStatus.textContent = '';
+            }
             const requestToken = aiRequestToken + 1;
             aiRequestToken = requestToken;
             const isAdvanced = advancedModeEnabled;
-            const loadingLabel = asksForImages
+            const loadingLabel = asksForKidsPoem
+                ? 'Choosing a poem'
+                : asksForImages
                 ? 'Searching for matching images'
                 : isAdvanced
                     ? 'Finding relevant information'
@@ -1926,15 +2849,26 @@ document.addEventListener('DOMContentLoaded', function() {
                         return [];
                     })
                     : Promise.resolve([]);
-                const [resolvedAnswer, images] = await Promise.all([
+                const personTopic = !asksForImages && !asksForKidsPoem && attachments.length === 0
+                    ? getPersonTopicForAnswer(submittedQuestion)
+                    : null;
+                const portraitPromise = personTopic
+                    ? getPersonImages(personTopic).catch(error => {
+                        console.error('Person image lookup failed', error);
+                        return [];
+                    })
+                    : Promise.resolve([]);
+                const answerReferences = [];
+                const [resolvedResult, images, portraits] = await Promise.all([
                     asksForImages
                         ? Promise.resolve('')
                         : attachments.length > 0 && /\b(what is in|what's in|describe|identify|recognize|analy[sz]e)\b/i.test(submittedQuestion)
                             ? Promise.resolve('I received your image, but this demo assistant cannot analyze uploaded image contents yet.')
-                            : resolveAiAnswer(submittedQuestion, { advanced: isAdvanced }),
+                            : resolveAiAnswer(submittedQuestion, { advanced: isAdvanced, references: answerReferences }),
                     imageSearchPromise,
+                    portraitPromise,
                     wait(minimumDelay)
-                ]).then(results => [results[0], results[1]]);
+                ]);
 
                 if (requestToken !== aiRequestToken) {
                     removeAiLoadingMessage(loadingMessage);
@@ -1942,9 +2876,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 removeAiLoadingMessage(loadingMessage);
+                const poemChoices = asksForKidsPoem && resolvedResult?.kind === 'poemChoices' && Array.isArray(resolvedResult.choices)
+                    ? resolvedResult.choices.filter(title => kidsPoems.some(poem => poem.title === title)).slice(0, 27)
+                    : [];
+                const resolvedAnswer = typeof resolvedResult === 'string' ? resolvedResult :
+                    typeof resolvedResult?.text === 'string' ? resolvedResult.text : 'Sorry, I could not prepare that answer right now.';
                 const displayedImages = asksForImages
                     ? [...siteImages, ...images].slice(0, 5)
-                    : [];
+                    : portraits.filter(portrait => portraitMatchesAnswer(portrait, resolvedAnswer));
                 const imageTopic = getImageSearchTopic(submittedQuestion);
                 let answer = resolvedAnswer;
                 if (asksForImages) {
@@ -1970,16 +2909,23 @@ document.addEventListener('DOMContentLoaded', function() {
                             : `No matching images were found on Wikimedia Commons for "${imageTopic}". Try a different name or description.`;
                     }
                 }
-                const answerDisclaimer = asksForImages
+                const answerDisclaimer = asksForKidsPoem
+                    ? ''
+                    : asksForImages
                     ? 'Online image credits and license details are provided with each result.'
                     : aiResponseDisclaimer;
+                const suggestAdvanced = !isAdvanced && !asksForImages && !asksForKidsPoem && attachments.length === 0;
                 addAiMessage('Synergy AI', answer, 'bot', {
                     scrollToBottom: !isAdvanced,
+                    animate: true,
                     images: displayedImages,
                     disclaimer: answerDisclaimer,
+                    suggestAdvanced,
+                    poemChoices,
+                    references: answerReferences,
                     resourceQuery: submittedQuestion
                 });
-                persistAiMessage('bot', answer, answerDisclaimer, displayedImages, submittedQuestion);
+                persistAiMessage('bot', answer, answerDisclaimer, displayedImages, submittedQuestion, suggestAdvanced, poemChoices, answerReferences);
             } catch (error) {
                 console.error('AI answer failed', error);
 
@@ -2158,6 +3104,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (aiHistoryClose) {
             aiHistoryClose.addEventListener('click', () => setAiHistoryOpen(false));
         }
+
+        if (aiHistoryClear) {
+            aiHistoryClear.addEventListener('click', clearAiHistory);
+        }
+
+        window.addEventListener('storage', event => {
+            if (event.key !== aiHistoryStorageKey || event.newValue !== null) return;
+            const wasOpen = Boolean(aiHistoryPanel && !aiHistoryPanel.hidden);
+            applyClearedAiHistory(wasOpen);
+            if (aiHistoryStatus && wasOpen) aiHistoryStatus.textContent = 'Chat history cleared in another tab.';
+        });
 
         if (aiHistoryList) {
             aiHistoryList.addEventListener('click', event => {

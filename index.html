@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://thumb.wikimedia.org https://upload.wikimedia.org; media-src 'self'; connect-src 'self' https://en.wikipedia.org https://commons.wikimedia.org; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://thumb.wikimedia.org https://upload.wikimedia.org; media-src 'self'; connect-src 'self' https://en.wikipedia.org https://commons.wikimedia.org https://api.duckduckgo.com https://api.mathjs.org https://api.dictionaryapi.dev https://openlibrary.org; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <title>Maharana Pratap - The Brave Warrior</title>
@@ -479,10 +479,17 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
                         <h3>Chat history</h3>
                         <p>Saved on this device</p>
                     </div>
-                    <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history">
-                        <span class="material-icons" aria-hidden="true">close</span>
-                    </button>
+                    <div class="ai-history-header-actions">
+                        <button type="button" id="ai-history-clear" class="ai-history-clear" aria-label="Clear all saved chats and reset the current chat" title="Clear all saved chats" disabled>
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15m-13.25 0 .8 11.2a2 2 0 0 0 2 1.8h5.9a2 2 0 0 0 2-1.8L17.75 7M9 7V4.75h6V7m-5 3.25v6.5m4-6.5v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span>Clear all</span>
+                        </button>
+                        <button type="button" id="ai-history-close" class="ai-history-close" aria-label="Close chat history" title="Close history">
+                            <span class="material-icons" aria-hidden="true">close</span>
+                        </button>
+                    </div>
                 </div>
+                <p id="ai-history-status" class="ai-history-status" role="status" aria-live="polite"></p>
                 <div id="ai-history-list" class="ai-history-list" aria-label="Saved conversations"></div>
             </aside>
             <div class="ai-disclaimer">

@@ -1,0 +1,336 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function makeAssistant(fetch, fetchWikipediaTopic = async () => null, useWikipediaApi = false) {
+    const code = fs.readFileSync('jscript.js', 'utf8');
+    const start = code.indexOf('        const fetchAiSource =');
+    const end = code.indexOf('        const resetAiChat =', start);
+    assert.ok(start >= 0 && end > start);
+    const context = {
+        URL, AbortController, fetch, window: { setTimeout, clearTimeout, fetch },
+        console: { error() {} },
+        normalizeUserQuery: value => value.toLowerCase().trim(),
+        getConversationAnswer: () => 'hello',
+        fetchWikipediaTopic,
+        isPratapHistoryQuestion: () => false
+    };
+    const wikiStart = code.indexOf('        const fetchWikipediaTopic =');
+    const wikiEnd = code.indexOf('        const buildWikipediaAnswer =', wikiStart);
+    const wikiCode = useWikipediaApi ? code.slice(wikiStart, wikiEnd) : '';
+    return vm.runInNewContext(`${wikiCode}\n${code.slice(start, end)}\nresolveAiAnswer`, context);
+}
+
+function response(body, status = 200) {
+    return { status, ok: status >= 200 && status < 300, json: async () => body, text: async () => body };
+}
+
+test('routes calculations, English definitions, books and topics to their services', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async (input, options) => {
+        const url = new URL(input);
+        requests.push(url);
+        assert.equal(options.credentials, 'omit');
+        assert.equal(options.redirect, 'error');
+        if (url.hostname === 'api.mathjs.org') return response('20');
+        if (url.hostname === 'api.dictionaryapi.dev') return response([{ word: 'courage', meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: 'bravery' }] }] }]);
+        if (url.hostname === 'openlibrary.org') return response({ docs: [{ title: 'Maharana Pratap', author_name: ['A Writer'], first_publish_year: 2003 }] });
+        return response({ Heading: 'Mewar', AbstractText: 'A historical kingdom.', AbstractSource: 'Wikipedia' });
+    });
+    assert.match(await assistant('calculate (2 + 3) * 4'), /20[\s\S]*math\.js/);
+    assert.match(await assistant('define courage'), /bravery[\s\S]*Free Dictionary/);
+    assert.match(await assistant('books about Maharana Pratap'), /A Writer/);
+    assert.match(await assistant('Mewar'), /historical kingdom/);
+    assert.deepEqual(requests.map(url => url.hostname), ['api.mathjs.org', 'api.dictionaryapi.dev', 'openlibrary.org', 'api.duckduckgo.com']);
+    assert.equal(requests[0].searchParams.get('expr'), '(2 + 3) * 4');
+    assert.equal(requests[2].searchParams.get('q'), 'Maharana Pratap');
+});
+
+test('routes natural dictionary questions and mathematical expressions without credentials', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async (input, options) => {
+        const url = new URL(input);
+        requests.push(url);
+        assert.equal(options.credentials, 'omit');
+        if (url.hostname === 'api.mathjs.org') return response('4');
+        return response([{ word: 'courage', meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: 'bravery' }] }] }]);
+    });
+    assert.match(await assistant('What is the meaning of courage?'), /bravery/);
+    assert.match(await assistant("What's the definition of courage?"), /bravery/);
+    assert.match(await assistant('sqrt(16)'), /sqrt\(16\) = 4/);
+    assert.deepEqual(requests.map(url => url.hostname), ['api.dictionaryapi.dev', 'api.dictionaryapi.dev', 'api.mathjs.org']);
+    assert.equal(requests.some(url => /(?:api[_-]?key|token)=/i.test(url.search)), false);
+});
+
+test('understands common math, dictionary and book question wording', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        requests.push(url);
+        if (url.hostname === 'api.mathjs.org') return response('4');
+        if (url.hostname === 'api.dictionaryapi.dev') return response([{ word: 'courage', meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: 'bravery' }] }] }]);
+        return response({ docs: [{ title: 'The Hobbit', author_name: ['J. R. R. Tolkien'] }] });
+    });
+    assert.match(await assistant('What is the square root of 16?'), /sqrt\(16\) = 4/);
+    assert.equal(await assistant('solve 9 × 9'), '9 * 9 = 81');
+    assert.match(await assistant('look up courage'), /bravery/);
+    assert.match(await assistant('Can you recommend books about Maharana Pratap?'), /The Hobbit/);
+    assert.equal(requests.find(url => url.hostname === 'openlibrary.org').searchParams.get('q'), 'Maharana Pratap');
+    assert.match(await assistant('Who wrote the book The Hobbit?'), /J\. R\. R\. Tolkien/);
+    const bookRequests = requests.filter(url => url.hostname === 'openlibrary.org');
+    assert.equal(bookRequests[1].searchParams.get('q'), 'The Hobbit');
+});
+
+test('reports an invalid math expression separately from a service outage', async () => {
+    const assistant = makeAssistant(async () => response('Syntax error', 400));
+    assert.match(await assistant('calculate sqrt(16'), /could not evaluate/i);
+});
+
+test('calculates simple expressions exactly without depending on math.js', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
+    assert.equal(await assistant('2+2='), '2+2 = 4');
+    assert.equal(await assistant('0.1 + 0.2'), '0.1 + 0.2 = 0.3');
+    assert.equal(await assistant('999999999999999999 + 1'), '999999999999999999 + 1 = 1000000000000000000');
+    assert.equal(await assistant('1 / 8'), '1 / 8 = 0.125');
+    assert.equal(await assistant('1 / 0'), 'Division by zero is undefined.');
+    assert.equal(requests, 0);
+    assert.match(await assistant('2 + 3 * 4'), /math\.js is unavailable/);
+    assert.equal(requests, 1);
+});
+
+test('sends non-terminating division to math.js instead of presenting a rounded result as exact', async () => {
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        assert.equal(url.hostname, 'api.mathjs.org');
+        assert.equal(url.searchParams.get('expr'), '1 / 3');
+        return response('0.3333333333333333');
+    });
+    assert.match(await assistant('1 / 3'), /0\.3333333333333333/);
+});
+
+test('serves the original children’s poem collection by topic or title without network requests', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
+    const list = await assistant('List all poems for kids');
+    assert.equal(list.kind, 'poemChoices');
+    const titles = Array.from(list.choices);
+    assert.equal(titles.length, 27);
+    assert.equal(new Set(titles).size, 27);
+    for (const title of titles) {
+        const poem = await assistant(title, { advanced: true });
+        assert.ok(poem.startsWith(`${title}\n\n`), title);
+        assert.equal(poem.split('\n\n')[1].split('\n').length, 4, title);
+    }
+    assert.match(await assistant('A poem about a rainbow'), /^After the Rain\n\n/);
+    assert.match(await assistant('Read the poem Flower by the Wall'), /^Flower by the Wall\n\n/);
+    assert.match(await assistant('Tell me a poem about Chetak'), /^Chetak in the Hills\n\n/);
+    assert.match(await assistant('A poem about Maharana Pratap'), /^The Story of Pratap\n\n/);
+    assert.match(await assistant('A poem about a unicorn'), /do not have a saved poem/i);
+    const first = await assistant('A poem for kids');
+    const second = await assistant('Another poem for kids');
+    const advanced = await assistant('Kids nursery rhymes', { advanced: true });
+    const advancedAgain = await assistant('More kids rhymes', { advanced: true });
+    assert.equal(first.choices.length, 3);
+    assert.equal(new Set(first.choices).size, 3);
+    assert.equal((await assistant('List poems for kids')).choices.length, 3);
+    assert.notDeepEqual(Array.from(first.choices).sort(), Array.from(second.choices).sort());
+    assert.equal(advanced.choices.length, 10);
+    assert.equal((await assistant('Kids rhymes in advanced mode', { advanced: true })).choices.length, 10);
+    assert.equal(new Set(advanced.choices).size, 10);
+    assert.notDeepEqual(Array.from(advanced.choices).sort(), Array.from(advancedAgain.choices).sort());
+    assert.equal(requests, 0);
+});
+
+test('questions about the meaning or author of a poem do not return a random saved poem', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; return response({}); });
+    await assistant('What is a poem?');
+    await assistant('Who wrote this poem?');
+    assert.equal(requests, 2);
+});
+
+test('advanced mode includes available structured details', async () => {
+    const assistant = makeAssistant(async () => response({
+        Heading: 'Mars', AbstractText: 'Mars is a planet.',
+        Infobox: { content: [{ label: 'Moons', value: '2' }, { label: 'Wikidata id', value: 'Q111' }] }
+    }));
+    const normal = await assistant('Mars');
+    const advanced = await assistant('Mars', { advanced: true });
+    assert.match(normal, /Moons: 2/);
+    assert.match(advanced, /Key details:[\s\S]*Moons: 2/);
+    assert.doesNotMatch(advanced, /Wikidata id/);
+});
+
+test('advanced mode requests and includes relevant article sections without bibliography', async () => {
+    const requestedModes = [];
+    const extract = 'Mars is a planet. It orbits the Sun.\n\n== Atmosphere ==\nMars has a thin atmosphere composed mostly of carbon dioxide. Its atmosphere affects surface temperatures and weather. Scientists continue to study the planet’s atmosphere.\n\n== Geology ==\nMars has volcanoes and valleys shaped by geological processes. Its surface contains evidence of an ancient geological history. Researchers study its geology using orbiters and rovers.\n\n== References ==\nThis is a long bibliography entry that should not be included in an answer. It contains references rather than explanatory text.';
+    const assistant = makeAssistant(async () => response({ Heading: 'Mars', AbstractText: 'Mars is a planet.' }),
+        async (question, detailed) => {
+            requestedModes.push(detailed);
+            return { title: 'Mars', extract };
+        });
+    const normal = await assistant('Explain the atmosphere of Mars');
+    const advanced = await assistant('Explain the atmosphere of Mars', { advanced: true });
+    assert.deepEqual(requestedModes, [false, true]);
+    assert.doesNotMatch(normal, /More detail:/);
+    assert.match(advanced, /More detail:[\s\S]*Atmosphere:[\s\S]*carbon dioxide/);
+    assert.doesNotMatch(advanced, /Geology:[\s\S]*volcanoes and valleys/);
+    assert.doesNotMatch(advanced, /bibliography entry/);
+    assert.match(advanced, /CC BY-SA/);
+});
+
+test('advanced mode prefers a matching result over an unrelated higher-ranked article', async () => {
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        if (url.hostname === 'api.duckduckgo.com') return response({});
+        if (url.searchParams.get('list') === 'search') return response({ query: { search: [
+            { title: 'Battle of Khanwa' }, { title: 'Battle of Haldighati' }
+        ] } });
+        assert.equal(url.searchParams.get('titles'), 'Battle of Haldighati');
+        return response({ query: { pages: { 1: { title: 'Battle of Haldighati', extract: 'The Battle of Haldighati took place in 1576.' } } } });
+    }, undefined, true);
+    const answer = await assistant('What happened in the Battle of Haldighati?', { advanced: true });
+    assert.match(answer, /Battle of Haldighati/);
+    assert.doesNotMatch(answer, /Khanwa/);
+});
+
+test('advanced mode does not present unrelated result titles or sections as an answer', async () => {
+    const assistant = makeAssistant(async () => response({ Heading: 'Battle of Khanwa', AbstractText: 'An unrelated battle.' }),
+        async () => ({ title: 'Battle of Khanwa', extract: 'An unrelated battle.' }));
+    const answer = await assistant('What happened at Haldighati?', { advanced: true });
+    assert.match(answer, /could not find a reliable answer/);
+    assert.doesNotMatch(answer, /unrelated battle/);
+});
+
+test('combines matching results, removes repeated sentences, and retains attribution', async () => {
+    let wikiCalls = 0;
+    const assistant = makeAssistant(async () => response({
+        Heading: 'Mars', AbstractText: 'Mars is a planet.', AbstractSource: 'Wikipedia',
+        AbstractURL: 'https://en.wikipedia.org/wiki/Mars',
+        Infobox: { content: [{ label: 'Moons', value: '2' }] }
+    }), async () => {
+        wikiCalls++;
+        return { title: 'Mars', extract: 'Mars is a planet. Its surface has volcanoes.' };
+    });
+    const answer = await assistant('Mars');
+    assert.equal(wikiCalls, 1);
+    assert.equal((answer.match(/Mars is a planet/g) || []).length, 1);
+    assert.match(answer, /surface has volcanoes/);
+    assert.match(answer, /Moons: 2/);
+    assert.match(answer, /CC BY-SA/);
+});
+
+test('collects real website references and relevant library catalog matches for the answer', async () => {
+    const references = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        if (url.hostname === 'api.duckduckgo.com') return response({
+            Heading: 'Maharana Pratap', AbstractText: 'He ruled Mewar.', AbstractSource: 'Wikipedia',
+            AbstractURL: 'https://en.wikipedia.org/wiki/Maharana_Pratap'
+        });
+        assert.equal(url.hostname, 'openlibrary.org');
+        assert.equal(url.searchParams.get('q'), 'Maharana Pratap');
+        return response({ docs: [
+            { key: '/works/OL123W', title: 'Maharana Pratap of Mewar', author_name: ['A Historian'] },
+            { key: '/works/OL456W', title: 'An Unrelated Subject' },
+            { key: '/works/not-a-key', title: 'Maharana Pratap' }
+        ] });
+    }, async () => ({ title: 'Maharana Pratap', extract: 'He ruled Mewar.' }));
+    const answer = await assistant('Who was Maharana Pratap?', { references });
+    assert.match(answer, /Web search: DuckDuckGo/);
+    assert.doesNotMatch(answer, /Bing/i);
+    assert.equal(references.length, 2);
+    assert.equal(references[0].url, 'https://en.wikipedia.org/wiki/Maharana_Pratap');
+    assert.equal(references[1].url, 'https://openlibrary.org/works/OL123W');
+    assert.equal(references[1].kind, 'book');
+});
+
+test('records actual non-Wikipedia web sources and never invents a Bing credit', async () => {
+    const references = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        if (url.hostname === 'openlibrary.org') return response({ docs: [] });
+        return response({ Heading: 'Grace Hopper', AbstractText: 'A computer scientist.',
+            AbstractSource: 'Example Encyclopedia', AbstractURL: 'https://example.org/grace-hopper' });
+    });
+    const answer = await assistant('Who was Grace Hopper?', { references });
+    assert.match(answer, /Web search: DuckDuckGo \(Example Encyclopedia\)/);
+    assert.doesNotMatch(answer, /Bing/);
+    assert.equal(references.length, 1);
+    assert.equal(references[0].url, 'https://example.org/grace-hopper');
+});
+
+test('links only actual book records and safe dictionary source URLs', async () => {
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        if (url.hostname === 'openlibrary.org') return response({ docs: [
+            { key: '/works/OL123W', title: 'The Hobbit', author_name: ['J. R. R. Tolkien'] },
+            { key: 'https://fake.example/', title: 'Untrusted record' }
+        ] });
+        return response([{ word: 'courage', meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: 'bravery' }] }],
+            sourceUrls: ['javascript:alert(1)', 'https://en.wiktionary.org/wiki/courage'] }]);
+    });
+    const bookRefs = [];
+    await assistant('books about The Hobbit', { references: bookRefs });
+    assert.equal(bookRefs.length, 1);
+    assert.equal(bookRefs[0].url, 'https://openlibrary.org/works/OL123W');
+    const dictionaryRefs = [];
+    await assistant('define courage', { references: dictionaryRefs });
+    assert.equal(dictionaryRefs.length, 2);
+    assert.equal(dictionaryRefs[1].url, 'https://en.wiktionary.org/wiki/courage');
+});
+
+test('queries DuckDuckGo and both Wikipedia endpoints for a general question', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        requests.push(url);
+        if (url.hostname === 'api.duckduckgo.com') return response({ Heading: 'Mars', AbstractText: 'Mars is a planet.' });
+        if (url.searchParams.get('list') === 'search') return response({ query: { search: [{ title: 'Mars' }] } });
+        return response({ query: { pages: { 1: { title: 'Mars', extract: 'Mars is a planet. It has volcanoes.' } } } });
+    }, undefined, true);
+    const answer = await assistant('What is Mars?');
+    assert.match(answer, /It has volcanoes/);
+    assert.equal(requests.filter(url => url.hostname === 'api.duckduckgo.com').length, 1);
+    assert.equal(requests.filter(url => url.hostname === 'en.wikipedia.org').length, 2);
+    assert.equal(requests.find(url => url.searchParams.get('list') === 'search').searchParams.get('srsearch'), 'Mars');
+});
+
+test('advanced Wikipedia request retrieves the article beyond the introduction', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        requests.push(url);
+        if (url.hostname === 'api.duckduckgo.com') return response({ Heading: 'Mars', AbstractText: 'Mars is a planet.' });
+        if (url.searchParams.get('list') === 'search') return response({ query: { search: [{ title: 'Mars' }] } });
+        return response({ query: { pages: { 1: { title: 'Mars', extract: 'Mars is a planet.' } } } });
+    }, undefined, true);
+    await assistant('Mars', { advanced: true });
+    const extractRequest = requests.find(url => url.searchParams.get('prop') === 'extracts');
+    assert.ok(extractRequest);
+    assert.equal(extractRequest.searchParams.has('exintro'), false);
+});
+
+test('avoids mixing different topics and supports either lookup failing', async () => {
+    const discordant = makeAssistant(async () => response({ Heading: 'Mercury (planet)', AbstractText: 'A planet.' }),
+        async () => ({ title: 'Mercury (element)', extract: 'A chemical element.' }));
+    assert.match(await discordant('Mercury'), /different possible matches/);
+    const wikiOnly = makeAssistant(async () => { throw new Error('offline'); },
+        async () => ({ title: 'Mars', extract: 'A rocky planet.' }));
+    assert.match(await wikiOnly('Mars'), /A rocky planet/);
+    const duckOnly = makeAssistant(async () => response({ Heading: 'Mars', AbstractText: 'A red planet.' }),
+        async () => { throw new Error('offline'); });
+    assert.match(await duckOnly('Mars'), /A red planet/);
+});
+
+test('reports missing results and service failures without redirecting', async () => {
+    const missing = makeAssistant(async () => response({}, 404));
+    assert.match(await missing('define nonexistentword'), /No Free Dictionary result/);
+    const offline = makeAssistant(async () => { throw new Error('offline'); });
+    assert.equal(await offline('calculate 2 + 2'), '2 + 2 = 4');
+    assert.match(await offline('calculate (2 + 2) * 3'), /math\.js is unavailable/);
+    assert.match(await offline('an unfamiliar topic'), /Online lookup is unavailable/);
+    assert.match(await offline('books'), /include a title/);
+});

@@ -22,6 +22,10 @@ This is a comprehensive website dedicated to Maharana Pratap, the legendary Rajp
 - Mobile-friendly layout
 - Browser privacy controls and safer contact email composition
 - Anonymous live presence for visitors using the same browser origin, including pages visited outside About
+- Synergy AI provides in-chat lookups: DuckDuckGo Instant Answers for general topics, math.js for calculations, Free Dictionary for English definitions, and Open Library for book searches. These public services do not require API keys. Try `calculate (2 + 3) * 4`, `what is the meaning of courage?`, or `books about Maharana Pratap`.
+- Simple arithmetic, including `2+2=`, is calculated locally and does not depend on the math.js service. More complex expressions still use the online service.
+- The chat includes 27 original poems for children, stored in `jscript.js`. A general request such as `kids rhymes` offers three shuffled choices in Simple Mode or ten in Advanced Mode; select a title to read it. Ask for `list all poems` to see the full collection, or request a topic such as `a poem about a rainbow`. To add your own, add an entry with a title, topic words, and lines to the `kidsPoems` collection.
+- For supported questions about a person, the chat can display up to three related images with their Wikimedia Commons credits and licenses. Results may include historical artwork as well as photographs. If suitable images are unavailable, the answer remains text-only.
 
 ## Technologies Used
 
@@ -32,6 +36,10 @@ This is a comprehensive website dedicated to Maharana Pratap, the legendary Rajp
 ## How to Run
 
 Serve the site through a local HTTP server (for example, the VS Code Live Server extension) and open its `http://localhost` address. YouTube may block embedded playback when `index.html` is opened directly as a `file://` page; use the featured video's YouTube link as a fallback.
+
+For general questions, the assistant sends the query from the visitor's browser to both DuckDuckGo and Wikipedia, then combines matching results and removes repeated sentences. It may also search Open Library using the matched topic to suggest related catalog entries. If the services identify different topics, it asks for clarification; if only one responds, it can use that result. Other queries go to their relevant public service. Providers can see the query and the visitor's IP address, so do not enter sensitive information. Internet access is required; availability and rate limits are controlled by the providers. DuckDuckGo's Instant Answer API is not a full web search API and may return no answer; its answers can also use Wikipedia and should not be treated as independent confirmation. Open Library returns catalog metadata, not full books. This site does not connect to a generative language model, so results are combined rather than independently verified AI synthesis.
+
+For general questions, Advanced Mode also loads the full Wikipedia article and shows excerpts from up to four relevant sections. It relies on available article text and cannot generate original analysis or guarantee that every section answers the question.
 
 For publishing and privacy guidance, see [SECURITY.md](SECURITY.md).
 
