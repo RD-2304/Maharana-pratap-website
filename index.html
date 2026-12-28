@@ -92,10 +92,32 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
         </nav>
     </header>
 
-    <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Synergy AI" title="Synergy AI">
-        <svg class="ai-launcher-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z" fill="currentColor"/>
-            <path d="m25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="currentColor" opacity=".65"/>
+    <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open Synergy AI assistant" title="Open Synergy AI">
+        <svg class="ai-launcher-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+            <defs>
+                <linearGradient id="synergy-launcher-gradient" x1="17" y1="14" x2="48" y2="51" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#F5EFFF"/>
+                    <stop offset=".46" stop-color="#BBAAFF"/>
+                    <stop offset="1" stop-color="#73E3D2"/>
+                </linearGradient>
+                <filter id="synergy-launcher-glow" x="10" y="10" width="44" height="44" filterUnits="userSpaceOnUse">
+                    <feGaussianBlur stdDeviation="2.4" result="blur"/>
+                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+            </defs>
+            <g class="ai-logo-rings">
+                <circle class="ai-logo-ring ai-logo-ring--outer" cx="32" cy="32" r="25" pathLength="100"/>
+                <circle class="ai-logo-ring ai-logo-ring--inner" cx="32" cy="32" r="20" pathLength="100"/>
+            </g>
+            <g class="ai-logo-circuit" stroke="url(#synergy-launcher-gradient)" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m23 39 5.2-5.2M35.8 28.2 41 23m-2 18 4.8 4.8"/>
+                <circle cx="21" cy="41" r="2"/><circle cx="43" cy="21" r="2"/><circle cx="45.8" cy="47.8" r="2"/>
+            </g>
+            <g class="ai-logo-spark" filter="url(#synergy-launcher-glow)">
+                <path d="m32 15 4.6 12.4L49 32l-12.4 4.6L32 49l-4.6-12.4L15 32l12.4-4.6L32 15Z" fill="url(#synergy-launcher-gradient)"/>
+                <circle class="ai-logo-core" cx="32" cy="32" r="4.2" fill="#17182B"/>
+                <circle class="ai-logo-glint" cx="30.4" cy="30.4" r="1.35" fill="#FFF"/>
+            </g>
         </svg>
     </button>
     <main>
@@ -444,10 +466,11 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
             <div class="ai-assistant-header">
                 <div class="ai-brand">
                     <div class="ai-brand-heading">
-                        <span class="ai-brand-mark" aria-hidden="true">
-                            <svg class="ai-brand-logo" viewBox="0 0 32 32" fill="none">
-                                <path d="M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z" fill="currentColor"/>
-                                <path d="m25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="currentColor" opacity=".65"/>
+                        <span class="ai-brand-mark ai-header-mark" aria-hidden="true">
+                            <svg class="ai-launcher-logo" viewBox="0 0 64 64" fill="none" focusable="false">
+                                <g class="ai-logo-rings"><circle class="ai-logo-ring ai-logo-ring--outer" cx="32" cy="32" r="25" pathLength="100"/><circle class="ai-logo-ring ai-logo-ring--inner" cx="32" cy="32" r="20" pathLength="100"/></g>
+                                <g class="ai-logo-circuit" stroke="url(#synergy-launcher-gradient)" stroke-linecap="round" stroke-linejoin="round"><path d="m23 39 5.2-5.2M35.8 28.2 41 23m-2 18 4.8 4.8"/><circle cx="21" cy="41" r="2"/><circle cx="43" cy="21" r="2"/><circle cx="45.8" cy="47.8" r="2"/></g>
+                                <g class="ai-logo-spark" filter="url(#synergy-launcher-glow)"><path d="m32 15 4.6 12.4L49 32l-12.4 4.6L32 49l-4.6-12.4L15 32l12.4-4.6L32 15Z" fill="url(#synergy-launcher-gradient)"/><circle class="ai-logo-core" cx="32" cy="32" r="4.2" fill="#17182B"/><circle class="ai-logo-glint" cx="30.4" cy="30.4" r="1.35" fill="#FFF"/></g>
                             </svg>
                         </span>
                         <div class="ai-brand-copy">
@@ -494,6 +517,10 @@ content="https://rd-2304.github.io/Maharana-pratap-website/maharana-images.jpg">
             </aside>
             <div class="ai-disclaimer">
                 <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
+            </div>
+            <div class="ai-info">
+                <button type="button" id="ai-info-button" class="ai-info-button" aria-label="Privacy information" aria-expanded="false" aria-controls="ai-info-panel" title="Privacy information">i</button>
+                <div id="ai-info-panel" class="ai-info-panel" hidden>For your privacy, avoid sharing sensitive information. Some questions use online services.</div>
             </div>
                 <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                 <div class="ai-message ai-message-bot">

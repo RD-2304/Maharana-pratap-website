@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function makeAssistant(fetch, fetchWikipediaTopic = async () => null, useWikipediaApi = false) {
+function makeAssistant(fetch, fetchWikipediaTopic = async () => null, useWikipediaApi = false, useHistory = false) {
     const code = fs.readFileSync('jscript.js', 'utf8');
     const start = code.indexOf('        const fetchAiSource =');
     const end = code.indexOf('        const resetAiChat =', start);
@@ -14,12 +14,18 @@ function makeAssistant(fetch, fetchWikipediaTopic = async () => null, useWikiped
         normalizeUserQuery: value => value.toLowerCase().trim(),
         getConversationAnswer: () => 'hello',
         fetchWikipediaTopic,
-        isPratapHistoryQuestion: () => false
+        ...(useHistory ? {} : { isPratapHistoryQuestion: () => false })
     };
     const wikiStart = code.indexOf('        const fetchWikipediaTopic =');
     const wikiEnd = code.indexOf('        const buildWikipediaAnswer =', wikiStart);
     const wikiCode = useWikipediaApi ? code.slice(wikiStart, wikiEnd) : '';
-    return vm.runInNewContext(`${wikiCode}\n${code.slice(start, end)}\nresolveAiAnswer`, context);
+    const answerStart = code.indexOf('        const aiAnswers =');
+    const historyStart = code.indexOf('        const isPratapHistoryQuestion =');
+    const historyEnd = code.indexOf('        const getAiResources =', historyStart);
+    const scoringStart = code.indexOf('        const scoreKeywordList =');
+    const scoringEnd = code.indexOf('        const getConversationAnswer =', scoringStart);
+    const historyCode = useHistory ? code.slice(answerStart, historyStart) + code.slice(historyStart, historyEnd) + code.slice(scoringStart, scoringEnd) : '';
+    return vm.runInNewContext(`${historyCode}\n${wikiCode}\n${code.slice(start, end)}\nresolveAiAnswer`, context);
 }
 
 function response(body, status = 200) {
@@ -133,6 +139,30 @@ test('calculates simple expressions exactly without depending on math.js', async
     assert.equal(requests, 0);
     assert.match(await assistant('2 + 3 * 4'), /Calculator is unavailable/);
     assert.equal(requests, 1);
+});
+
+test('solves structured school-math questions locally and keeps full working in Think harder mode', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests += 1; throw new Error('A school-math answer should not need a network request.'); });
+
+    const percentage = await assistant('What is 25% of 480?', { advanced: true });
+    assert.match(percentage, /^Answer: 120/);
+    assert.match(percentage, /Calculation:[\s\S]*25 ÷ 100/);
+
+    assert.match(await assistant('Find 3/4 of 200'), /^Answer: 150/);
+    assert.match(await assistant('20 is what percent of 80?'), /^Answer: 25%/);
+    assert.match(await assistant('Simplify the ratio 12:18'), /^Answer: 2:3/);
+    assert.match(await assistant('Divide 100 in the ratio 2:3'), /^Answer: 40 and 60/);
+    assert.match(await assistant('Solve 3x + 5 = 20'), /^Answer: x = 5/);
+    assert.match(await assistant('Find the average of 12, 15 and 18'), /^Answer: 15/);
+    assert.match(await assistant('Find the HCF of 24 and 36'), /^Answer: 12/);
+    assert.match(await assistant('Find the area of a rectangle with length 12 cm and width 5 cm'), /^Answer: 60 cm²/);
+    assert.match(await assistant('Find the area of a circle with radius 7 cm'), /^Answer: 49π cm²/);
+    assert.match(await assistant('Convert 2.5 km to m'), /^Answer: 2500 m/);
+    assert.equal(requests, 0);
+
+    const short = await assistant('Find 3/4 of 200');
+    assert.equal(short, 'Answer: 150');
 });
 
 test('sends non-terminating division to math.js instead of presenting a rounded result as exact', async () => {
@@ -297,6 +327,23 @@ test('advanced mode requests and includes relevant article sections without bibl
     assert.match(advanced, /CC BY-SA/);
 });
 
+test('advanced mode provides deeper source excerpts while normal mode remains concise', async () => {
+    const sections = Array.from({ length: 6 }, (_, index) => {
+        const sentences = Array.from({ length: 7 }, (_, item) => `Detail ${index + 1}-${item + 1} explains a different part of this subject in a complete sentence.`).join(' ');
+        return `== Topic ${index + 1} ==\n${sentences}`;
+    });
+    const extract = `Photosynthesis converts light into chemical energy.\n\n${sections.join('\n\n')}\n\n== References ==\nA bibliography entry should not be included.`;
+    const assistant = makeAssistant(async () => response({}), async () => ({ title: 'Photosynthesis', extract }));
+    const question = 'Write a long answer about photosynthesis';
+    const normal = await assistant(question);
+    const advanced = await assistant(question, { advanced: true });
+    assert.doesNotMatch(normal, /More detail:/);
+    assert.match(advanced, /More detail:[\s\S]*Detail 1-6/);
+    assert.match(advanced, /Topic 5:/);
+    assert.doesNotMatch(advanced, /Topic 6:|bibliography entry/);
+    assert.match(advanced, /Wikipedia text: CC BY-SA/);
+});
+
 test('advanced mode prefers a matching result over an unrelated higher-ranked article', async () => {
     const assistant = makeAssistant(async input => {
         const url = new URL(input);
@@ -310,6 +357,61 @@ test('advanced mode prefers a matching result over an unrelated higher-ranked ar
     const answer = await assistant('What happened in the Battle of Haldighati?', { advanced: true });
     assert.match(answer, /Battle of Haldighati/);
     assert.doesNotMatch(answer, /Khanwa/);
+});
+
+test('searches for the topic rather than long-answer instructions in advanced mode', async () => {
+    const wikiQueries = [];
+    const fetches = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        fetches.push(url);
+        return response({});
+    }, async (question, detailed) => {
+        wikiQueries.push({ question, detailed });
+        return { title: 'Photosynthesis', extract: 'Photosynthesis converts light into chemical energy.\n\n== Process ==\nPhotosynthesis uses light energy to produce chemical energy in plants. The process involves pigments and a series of chemical reactions.' };
+    });
+    const questions = [
+        'Write a long answer about photosynthesis',
+        'Could you please provide a detailed essay on photosynthesis in 500 words?',
+        'Give me a long, detailed explanation of photosynthesis'
+    ];
+    for (const question of questions) {
+        const answer = await assistant(question, { advanced: true });
+        assert.match(answer, /Photosynthesis converts light/);
+        assert.doesNotMatch(answer, /unavailable|could not find a reliable answer/i);
+    }
+    assert.deepEqual(wikiQueries.map(item => item.question.toLowerCase()), ['photosynthesis', 'photosynthesis', 'photosynthesis']);
+    assert.ok(wikiQueries.every(item => item.detailed));
+    assert.deepEqual(fetches.map(url => url.searchParams.get('q').toLowerCase()), ['photosynthesis', 'photosynthesis', 'photosynthesis']);
+});
+
+test('advanced mode finds relevant articles for the Chetak, family, and Akbar prompts', async () => {
+    const requests = [];
+    const historyExtract = 'Maharana Pratap ruled Mewar.\n\n== Early life and accession ==\nHis chief consort was Ajabde Bai Punwar of Bijolia. Their eldest son was Amar Singh I. His father was Udai Singh II.\n\n== Background ==\nAkbar sent emissaries to negotiate with Maharana Pratap. Those diplomatic attempts did not succeed and Pratap did not submit.';
+    const chetakExtract = 'Chetak is remembered as Maharana Pratap’s horse.\n\n== The story ==\nAccording to tradition, Chetak carried the wounded Pratap away after the Battle of Haldighati. This story is part of later literary tradition.';
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        requests.push(url);
+        if (url.hostname === 'api.duckduckgo.com') return response({});
+        if (url.searchParams.get('list') === 'search') {
+            return response({ query: { search: url.searchParams.get('srsearch').startsWith('Chetak horse')
+                ? [{ title: 'Chetak' }, { title: 'Chetak Smarak' }]
+                : [{ title: 'Maharana Pratap' }, { title: 'Ajabde' }] } });
+        }
+        const title = url.searchParams.get('titles');
+        return response({ query: { pages: { 1: { title, extract: title === 'Chetak' ? chetakExtract : historyExtract } } } });
+    }, undefined, true);
+    const questions = [
+        ['Tell me about Chetak and the escape after Haldighati.', /Chetak[\s\S]*According to tradition/],
+        ["Tell me about Ajabde Bai Punwar and Maharana Pratap's family.", /Early life and accession:[\s\S]*Ajabde Bai/],
+        ['Why did Maharana Pratap refuse to submit to Akbar?', /Background:[\s\S]*Akbar sent emissaries/]
+    ];
+    for (const [question, expected] of questions) {
+        const answer = await assistant(question, { advanced: true });
+        assert.match(answer, expected);
+        assert.doesNotMatch(answer, /online lookup is unavailable|notes built into this site/i);
+    }
+    assert.ok(requests.some(url => url.searchParams.get('srsearch') === 'Chetak horse Maharana Pratap'));
 });
 
 test('advanced mode does not present unrelated result titles or sections as an answer', async () => {
@@ -476,6 +578,66 @@ test('advanced Wikipedia request retrieves the article beyond the introduction',
     assert.equal(extractRequest.searchParams.has('exintro'), false);
 });
 
+test('uses a Wikipedia summary when search or article extraction fails', async () => {
+    for (const failingStage of ['search', 'extract', 'search-api-error', 'extract-api-error']) {
+        const requests = [];
+        const assistant = makeAssistant(async input => {
+            const url = new URL(input);
+            requests.push(url);
+            if (url.hostname === 'api.duckduckgo.com') throw new Error('provider unavailable');
+            if (url.pathname.startsWith('/api/rest_v1/page/summary/')) return response({ title: 'Mars', extract: 'Mars is a rocky planet.' });
+            if (url.searchParams.get('list') === 'search') {
+                if (failingStage === 'search') throw new Error('search unavailable');
+                if (failingStage === 'search-api-error') return response({ error: { code: 'readonly' } });
+                return response({ query: { search: [{ title: 'Mars' }] } });
+            }
+            if (failingStage === 'extract-api-error') return response({ error: { code: 'readonly' } });
+            throw new Error('extract unavailable');
+        }, undefined, true);
+        const answer = await assistant('What is Mars?', { advanced: true });
+        assert.match(answer, /Mars is a rocky planet/);
+        assert.match(answer, /Only a short Wikipedia summary was available/);
+        assert.ok(requests.some(url => url.pathname === '/api/rest_v1/page/summary/Mars'));
+    }
+});
+
+test('uses built-in answers for homepage prompts in both modes when services fail', async () => {
+    const assistant = makeAssistant(async () => { throw new Error('offline'); }, async () => { throw new Error('offline'); }, false, true);
+    const prompts = [
+        ['Who was Maharana Pratap?', /13th Rana of Mewar/],
+        ['What happened in the Battle of Haldighati?', /Battle of Haldighati was fought in 1576/],
+        ['Tell me about Chetak and the escape after Haldighati.', /Chetak is remembered/],
+        ["Tell me about Ajabde Bai Punwar and Maharana Pratap's family.", /Ajabde Bai Punwar/],
+        ['Why did Maharana Pratap refuse to submit to Akbar?', /refused Akbar/],
+        ["What was Maharana Pratap's strategy after Haldighati?", /guerrilla tactics/],
+        ["Explain Maharana Pratap's hill fortress at Chavand / Aravalli base.", /Chavand/],
+        ['Who was Rawat Jhala in the Haldighati tradition?', /Rawat Jhala is remembered/],
+        ['How did Bhamashah and the Bhil allies help Maharana Pratap?', /Bhamashah and the Bhil allies/],
+        ['How did Maharana Pratap die and what happened after?', /died on January 19, 1597[\s\S]*successor was Amar Singh/],
+        ["What is Maharana Pratap's legacy and why is Maharana Pratap Jayanti celebrated?", /legacy is courage/],
+        ["Give me a timeline of Maharana Pratap's key life events and dates.", /Key dates/]
+    ];
+    for (const [question, expected] of prompts) {
+        assert.match(await assistant(question), expected);
+        const advanced = await assistant(question, { advanced: true });
+        assert.match(advanced, /notes built into this site/);
+        assert.match(advanced, expected);
+        assert.match(advanced, /Key details:[\s\S]*Context:/);
+    }
+    const family = await assistant("Tell me about Ajabde Bai Punwar and Maharana Pratap's family.", { advanced: true });
+    assert.match(family, /Their son Amar Singh I succeeded/);
+    assert.doesNotMatch(family, /Akbar sought to bring Mewar/);
+    const refusal = await assistant('Why did Maharana Pratap refuse to submit to Akbar?', { advanced: true });
+    assert.match(refusal, /Diplomatic efforts preceded the Battle of Haldighati/);
+    assert.doesNotMatch(refusal, /chief consort/);
+    assert.match(await assistant('Who was Akbar?', { advanced: true }), /Online lookup is unavailable/);
+});
+
+test('does not claim all lookups are unavailable when one returned no result', async () => {
+    const assistant = makeAssistant(async () => { throw new Error('offline'); }, async () => null);
+    assert.match(await assistant('an unfamiliar topic'), /could not find a reliable answer.*One online lookup service is unavailable/i);
+});
+
 test('avoids mixing different topics and supports either lookup failing', async () => {
     const discordant = makeAssistant(async () => response({ Heading: 'Mercury (planet)', AbstractText: 'A planet.' }),
         async () => ({ title: 'Mercury (element)', extract: 'A chemical element.' }));
@@ -491,7 +653,7 @@ test('avoids mixing different topics and supports either lookup failing', async 
 test('reports missing results and service failures without redirecting', async () => {
     const missing = makeAssistant(async () => response({}, 404));
     assert.match(await missing('define nonexistentword'), /No Free Dictionary result/);
-    const offline = makeAssistant(async () => { throw new Error('offline'); });
+    const offline = makeAssistant(async () => { throw new Error('offline'); }, async () => { throw new Error('offline'); });
     assert.match(await offline('calculate 2 + 2', { advanced: true }), /^2 \+ 2 = 4[\s\S]*Calculation:[\s\S]*Explanation:/);
     assert.match(await offline('calculate (2 + 2) * 3'), /Calculator is unavailable/);
     assert.match(await offline('an unfamiliar topic'), /Online lookup is unavailable/);

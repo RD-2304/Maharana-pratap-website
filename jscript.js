@@ -60,10 +60,15 @@ document.addEventListener('DOMContentLoaded', function() {
         document.head.appendChild(materialIcons);
 
         document.body.insertAdjacentHTML('beforeend', `
-            <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open AI assistant" title="Open AI assistant">
-                <svg class="ai-launcher-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                    <path d="M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z" fill="currentColor"/>
-                    <path d="m25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="currentColor" opacity=".65"/>
+            <button type="button" id="ai-launcher" class="ai-launcher" aria-controls="ai-assistant" aria-expanded="false" aria-label="Open Synergy AI assistant" title="Open Synergy AI">
+                <svg class="ai-launcher-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+                    <defs>
+                        <linearGradient id="synergy-launcher-gradient" x1="17" y1="14" x2="48" y2="51" gradientUnits="userSpaceOnUse"><stop stop-color="#F5EFFF"/><stop offset=".46" stop-color="#BBAAFF"/><stop offset="1" stop-color="#73E3D2"/></linearGradient>
+                        <filter id="synergy-launcher-glow" x="10" y="10" width="44" height="44" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                    </defs>
+                    <g class="ai-logo-rings"><circle class="ai-logo-ring ai-logo-ring--outer" cx="32" cy="32" r="25" pathLength="100"/><circle class="ai-logo-ring ai-logo-ring--inner" cx="32" cy="32" r="20" pathLength="100"/></g>
+                    <g class="ai-logo-circuit" stroke="url(#synergy-launcher-gradient)" stroke-linecap="round" stroke-linejoin="round"><path d="m23 39 5.2-5.2M35.8 28.2 41 23m-2 18 4.8 4.8"/><circle cx="21" cy="41" r="2"/><circle cx="43" cy="21" r="2"/><circle cx="45.8" cy="47.8" r="2"/></g>
+                    <g class="ai-logo-spark" filter="url(#synergy-launcher-glow)"><path d="m32 15 4.6 12.4L49 32l-12.4 4.6L32 49l-4.6-12.4L15 32l12.4-4.6L32 15Z" fill="url(#synergy-launcher-gradient)"/><circle class="ai-logo-core" cx="32" cy="32" r="4.2" fill="#17182B"/><circle class="ai-logo-glint" cx="30.4" cy="30.4" r="1.35" fill="#FFF"/></g>
                 </svg>
             </button>
             <section class="ai-tool-shell" aria-labelledby="ai-assistant-title" aria-hidden="true">
@@ -74,10 +79,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="ai-assistant-header">
                     <div class="ai-brand">
                         <div class="ai-brand-heading">
-                            <span class="ai-brand-mark" aria-hidden="true">
-                                <svg class="ai-brand-logo" viewBox="0 0 32 32" fill="none">
-                                    <path d="M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z" fill="currentColor"/>
-                                    <path d="m25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="currentColor" opacity=".65"/>
+                            <span class="ai-brand-mark ai-header-mark" aria-hidden="true">
+                                <svg class="ai-launcher-logo" viewBox="0 0 64 64" fill="none" focusable="false">
+                                    <g class="ai-logo-rings"><circle class="ai-logo-ring ai-logo-ring--outer" cx="32" cy="32" r="25" pathLength="100"/><circle class="ai-logo-ring ai-logo-ring--inner" cx="32" cy="32" r="20" pathLength="100"/></g>
+                                    <g class="ai-logo-circuit" stroke="url(#synergy-launcher-gradient)" stroke-linecap="round" stroke-linejoin="round"><path d="m23 39 5.2-5.2M35.8 28.2 41 23m-2 18 4.8 4.8"/><circle cx="21" cy="41" r="2"/><circle cx="43" cy="21" r="2"/><circle cx="45.8" cy="47.8" r="2"/></g>
+                                    <g class="ai-logo-spark" filter="url(#synergy-launcher-glow)"><path d="m32 15 4.6 12.4L49 32l-12.4 4.6L32 49l-4.6-12.4L15 32l12.4-4.6L32 15Z" fill="url(#synergy-launcher-gradient)"/><circle class="ai-logo-core" cx="32" cy="32" r="4.2" fill="#17182B"/><circle class="ai-logo-glint" cx="30.4" cy="30.4" r="1.35" fill="#FFF"/></g>
                                 </svg>
                             </span>
                             <div class="ai-brand-copy">
@@ -106,6 +112,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     </aside>
                     <div class="ai-disclaimer">
                         <p class="scroll-text"><strong>⚠️ Disclaimer: </strong> Ai under Beta version. So it may provide false and incomplete Responses. Please verify important information independently.</p>
+                    </div>
+                    <div class="ai-info">
+                        <button type="button" id="ai-info-button" class="ai-info-button" aria-label="Privacy information" aria-expanded="false" aria-controls="ai-info-panel" title="Privacy information">i</button>
+                        <div id="ai-info-panel" class="ai-info-panel" hidden>For your privacy, avoid sharing sensitive information. Some questions use online services.</div>
                     </div>
                     <div class="ai-chat-window" id="ai-chat-window" aria-live="polite">
                         <div class="ai-message ai-message-bot"></div>
@@ -142,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <button type="button" id="ai-advanced-mode-btn" class="ai-tools-menu-item ai-advanced-mode-btn" aria-label="Think harder" aria-pressed="false"><span class="material-icons" aria-hidden="true">psychology</span><span>Think harder</span><span class="material-icons ai-tools-menu-check" aria-hidden="true"></span></button>
                                 <p class="ai-tools-menu-note">Add up to 4 images. Uploaded image contents cannot be analyzed yet.</p>
                             </div>
-                            <input type="text" id="ai-question-input" name="q" placeholder="Ask Anything" autocomplete="off">
+                            <input type="text" id="ai-question-input" name="q" placeholder="Ask history or a maths question" autocomplete="off">
                             <div class="ai-input-icons">
                                 <button type="button" id="ai-new-chat-inline-button" class="ai-new-chat-inline-button" aria-label="Start a new chat" title="New chat"><span class="material-icons" aria-hidden="true">edit</span><span>New chat</span></button>
                                 <button type="button" id="voice-search-btn" class="search-icon-btn" title="Voice search"><span class="material-icons">mic</span></button>
@@ -576,6 +586,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiToolShell = document.querySelector('.ai-tool-shell');
     const aiLauncher = document.getElementById('ai-launcher');
     const aiCloseButton = document.getElementById('ai-close-button');
+    const aiInfoButton = document.getElementById('ai-info-button');
+    const aiInfoPanel = document.getElementById('ai-info-panel');
     const aiPrompts = document.querySelectorAll('.ai-prompt');
     const aiNewChatButton = document.getElementById('ai-new-chat-button');
     const aiNewChatInlineButton = document.getElementById('ai-new-chat-inline-button');
@@ -741,6 +753,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setAiHistoryOpen(false);
 
+        const setAiInfoOpen = isOpen => {
+            if (!aiInfoPanel || !aiInfoButton) return;
+            aiInfoPanel.hidden = !isOpen;
+            aiInfoButton.setAttribute('aria-expanded', String(isOpen));
+        };
+
+        if (aiInfoButton && aiInfoPanel) {
+            aiInfoButton.addEventListener('click', () => setAiInfoOpen(aiInfoPanel.hidden));
+            document.addEventListener('pointerdown', event => {
+                if (!aiInfoPanel.hidden && !aiInfoButton.parentElement.contains(event.target)) setAiInfoOpen(false);
+            });
+        }
+
         const setAiDrawerOpen = (isOpen) => {
             if (!aiToolShell || !aiLauncher) return;
 
@@ -750,6 +775,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.classList.toggle('ai-drawer-open', isOpen);
 
             setAiHistoryOpen(false);
+            setAiInfoOpen(false);
             if (isOpen) {
                 window.setTimeout(() => aiInput.focus(), 260);
             } else {
@@ -833,6 +859,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && aiInfoPanel && !aiInfoPanel.hidden) {
+                setAiInfoOpen(false);
+                aiInfoButton.focus();
+                return;
+            }
+
             if (event.key === 'Escape' && aiToolsMenu && !aiToolsMenu.hidden) {
                 setAiToolsMenuOpen(false);
                 aiAddChatButton.focus();
@@ -1080,6 +1112,28 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const aiAdvancedFacts = [
             {
+                keywords: ['ajabde', 'ajabde bai', 'family', 'consort', 'wife', 'amar singh'],
+                facts: [
+                    'Ajabde Bai Punwar is remembered as Maharana Pratap\'s chief consort.',
+                    'Their son Amar Singh I succeeded Maharana Pratap as ruler of Mewar.',
+                    'Pratap was the son of Udai Singh II and Jaiwanta Bai.',
+                    'The royal family\'s history is closely connected with the succession and defense of Mewar.'
+                ],
+                context: 'Family relationships mattered to the succession of Mewar, but surviving accounts do not give the same level of detail for every member of the household.',
+                conclusion: 'Ajabde and Amar Singh are remembered as part of the family and succession story of Maharana Pratap.'
+            },
+            {
+                keywords: ['refuse', 'refused', 'submit', 'submission', 'suzerainty', 'diplomacy'],
+                facts: [
+                    'Akbar sought to bring Mewar into the Mughal political order.',
+                    'Diplomatic efforts preceded the Battle of Haldighati in 1576.',
+                    'Maharana Pratap did not accept submission to Mughal authority.',
+                    'After Haldighati, Pratap continued resistance from the hills of Mewar.'
+                ],
+                context: 'The dispute involved political authority, sovereignty, and the terms on which a ruler of Mewar would acknowledge Mughal power.',
+                conclusion: 'Pratap\'s refusal is remembered as a defense of Mewar\'s autonomy.'
+            },
+            {
                 keywords: ['who', 'about', 'biography', 'maharanapratap', 'pratap', 'introduction'],
                 facts: [
                     'He was born in 1540 at Kumbhalgarh Fort in the Sisodia Rajput family of Mewar.',
@@ -1269,6 +1323,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         };
 
+        let aiMessageLogoSequence = 0;
         const createAiMessageHeading = (speaker) => {
             const heading = document.createElement('div');
             heading.className = 'ai-message-heading';
@@ -1278,22 +1333,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 mark.className = 'ai-brand-mark ai-message-logo';
                 mark.setAttribute('aria-hidden', 'true');
 
-                const logo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                logo.classList.add('ai-brand-logo');
-                logo.setAttribute('viewBox', '0 0 32 32');
-                logo.setAttribute('fill', 'none');
-
-                const star = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                star.setAttribute('d', 'M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z');
-                star.setAttribute('fill', 'currentColor');
-
-                const sparkle = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                sparkle.setAttribute('d', 'm25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z');
-                sparkle.setAttribute('fill', 'currentColor');
-                sparkle.setAttribute('opacity', '.65');
-
-                logo.append(star, sparkle);
-                mark.appendChild(logo);
+                aiMessageLogoSequence += 1;
+                mark.appendChild(createSynergySymbol('ai-compact-symbol', `synergy-message-gradient-${aiMessageLogoSequence}`));
                 heading.appendChild(mark);
             }
 
@@ -1667,77 +1708,72 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         };
 
+        const createSynergySymbol = (className, gradientId) => {
+            const svgNamespace = 'http://www.w3.org/2000/svg';
+            const animationSymbol = document.createElementNS(svgNamespace, 'svg');
+            animationSymbol.setAttribute('class', className);
+            animationSymbol.setAttribute('viewBox', '0 0 100 100');
+            animationSymbol.setAttribute('fill', 'none');
+            animationSymbol.setAttribute('aria-hidden', 'true');
+            animationSymbol.setAttribute('focusable', 'false');
+            const makeSymbolPart = (name, attributes) => {
+                const part = document.createElementNS(svgNamespace, name);
+                Object.entries(attributes).forEach(([key, value]) => part.setAttribute(key, value));
+                return part;
+            };
+            const symbolDefs = makeSymbolPart('defs', {});
+            const symbolGradient = makeSymbolPart('linearGradient', { id: gradientId, x1: '20', y1: '18', x2: '80', y2: '82', gradientUnits: 'userSpaceOnUse' });
+            symbolGradient.append(
+                makeSymbolPart('stop', { offset: '0%', 'stop-color': '#f4eaff' }),
+                makeSymbolPart('stop', { offset: '48%', 'stop-color': '#b59cff' }),
+                makeSymbolPart('stop', { offset: '100%', 'stop-color': '#73e3d2' })
+            );
+            symbolDefs.appendChild(symbolGradient);
+            const symbolEcho = makeSymbolPart('g', { class: 'ai-welcome-symbol-echo', stroke: `url(#${gradientId})`, 'stroke-width': '.8', 'stroke-opacity': '.22' });
+            const symbolCore = makeSymbolPart('g', { class: 'ai-welcome-symbol-core', stroke: `url(#${gradientId})`, 'stroke-width': '5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+            [0, 120, 240].forEach(angle => {
+                const echoArm = makeSymbolPart('path', { d: 'M50 50C23 44 17 23 32 15 47 7 64 21 62 42', transform: `rotate(${angle} 50 50)` });
+                const armGroup = makeSymbolPart('g', { transform: `rotate(${angle} 50 50)` });
+                armGroup.appendChild(makeSymbolPart('path', { class: 'ai-welcome-symbol-trace', d: 'M50 50C31 46 26 31 36 23 46 15 60 24 60 38c0 5-1 9-4 13' }));
+                symbolEcho.appendChild(echoArm);
+                symbolCore.appendChild(armGroup);
+            });
+            const symbolSeed = makeSymbolPart('path', { class: 'ai-welcome-symbol-seed', d: 'M50 44 55 47v6l-5 3-5-3v-6Z', stroke: `url(#${gradientId})`, 'stroke-width': '3', 'stroke-linejoin': 'round' });
+            animationSymbol.append(symbolDefs, symbolEcho, symbolCore, symbolSeed);
+            return animationSymbol;
+        };
+
+        const headerMark = document.querySelector('.ai-header-mark');
+        if (aiLauncher) aiLauncher.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-launcher-motion-gradient'));
+        if (headerMark) headerMark.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-header-motion-gradient'));
+
         const addAiWelcomeMessage = () => {
             const message = document.createElement('div');
             message.className = 'ai-message ai-message-bot ai-welcome-card';
 
-            const orbWrap = document.createElement('div');
-            orbWrap.className = 'ai-nova-orb-wrap';
-            orbWrap.setAttribute('aria-hidden', 'true');
+            const welcomeAnimation = document.createElement('div');
+            welcomeAnimation.className = 'ai-welcome-animation';
+            welcomeAnimation.setAttribute('aria-hidden', 'true');
 
-            const orbHalo = document.createElement('div');
-            orbHalo.className = 'ai-nova-orb-halo';
-            const orb = document.createElement('div');
-            orb.className = 'ai-nova-orb';
-            const orbCore = document.createElement('div');
-            orbCore.className = 'ai-nova-orb-core';
-            const orbShine = document.createElement('div');
-            orbShine.className = 'ai-nova-orb-shine';
-            orb.append(orbCore, orbShine);
-            orbWrap.append(orbHalo, orb);
+            const animationSymbol = createSynergySymbol('ai-welcome-animation-symbol', 'synergy-welcome-gradient');
 
-            const heading = document.createElement('div');
-            heading.className = 'ai-welcome-heading';
-
-            const mark = document.createElement('span');
-            mark.className = 'ai-welcome-mark';
-            mark.setAttribute('aria-hidden', 'true');
-
-            const logo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            logo.setAttribute('class', 'ai-welcome-logo');
-            logo.setAttribute('viewBox', '0 0 32 32');
-            logo.setAttribute('fill', 'none');
-            logo.setAttribute('aria-hidden', 'true');
-            const star = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            star.setAttribute('d', 'M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z');
-            star.setAttribute('fill', 'currentColor');
-            const sparkle = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            sparkle.setAttribute('d', 'm25.5 3 .9 2.6L29 6.5l-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z');
-            sparkle.setAttribute('fill', 'currentColor');
-            sparkle.setAttribute('opacity', '.65');
-            logo.append(star, sparkle);
-            mark.appendChild(logo);
-
-            const titleGroup = document.createElement('div');
-            titleGroup.className = 'ai-welcome-title-group';
-
-            const eyebrow = document.createElement('span');
-            eyebrow.className = 'ai-welcome-eyebrow';
-            eyebrow.textContent = 'SYNERGY AI · YOUR LEARNING SPACE';
-
-            const title = document.createElement('h3');
-            title.className = 'ai-welcome-title';
-            title.textContent = 'What would you like to learn?';
-
-            titleGroup.append(eyebrow, title);
-            heading.append(mark, titleGroup);
+            const animationWordmark = document.createElement('span');
+            animationWordmark.className = 'ai-welcome-animation-wordmark';
+            animationWordmark.textContent = 'Synergy AI';
+            welcomeAnimation.append(animationSymbol, animationWordmark);
 
             const copy = document.createElement('p');
             copy.className = 'ai-welcome-copy';
-            copy.textContent = 'Explore history with Synergy AI.';
+            copy.textContent = 'How can I help you today?';
 
-            const hint = document.createElement('span');
-            hint.className = 'ai-welcome-hint';
-            hint.textContent = 'For your privacy, avoid sharing sensitive information. Some questions use online services.';
-
-            message.append(orbWrap, heading, copy, hint);
+            message.append(welcomeAnimation, copy);
             aiWindow.appendChild(message);
             aiWindow.scrollTop = 0;
         };
 
-        const addAiLoadingMessage = (label = 'Thinking') => {
+        const addAiLoadingMessage = (label = 'Thinking', isAdvanced = false) => {
             const message = document.createElement('div');
-            message.className = 'ai-message ai-message-bot ai-message-loading';
+            message.className = `ai-message ai-message-bot ai-message-loading ${isAdvanced ? 'is-advanced' : 'is-normal'}`;
             message.setAttribute('role', 'status');
 
             const text = document.createElement('span');
@@ -1746,6 +1782,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const heading = createAiMessageHeading('Synergy AI');
             heading.classList.add('ai-loading-brand');
+            const name = heading.querySelector('strong');
+            if (name) name.classList.add('ai-loading-name');
             heading.appendChild(text);
             message.appendChild(heading);
             aiWindow.appendChild(message);
@@ -1851,6 +1889,10 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         const getAiAnswer = (question) => {
+            if (/\b(?:maharana|pratap)\b/i.test(question) && /\b(?:die|died|death)\b/i.test(question)) {
+                const deathNote = aiAnswers.find(item => item.keywords.includes('death'));
+                if (deathNote) return `${deathNote.answer} His successor was Amar Singh I.`;
+            }
             const bestMatch = getBestKeywordMatch(aiAnswers, question);
 
             if (bestMatch) {
@@ -1883,10 +1925,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const buildAdvancedLocalAnswer = (question, bestMatch) => {
             const advancedMatch = getBestKeywordMatch(aiAdvancedFacts, question);
-            const facts = uniqueList([
-                ...((advancedMatch && advancedMatch.facts) || []),
-                ...defaultAdvancedFacts
-            ]).slice(0, 7);
+            const facts = uniqueList(advancedMatch ? advancedMatch.facts : defaultAdvancedFacts).slice(0, 7);
 
             const overview = bestMatch
                 ? bestMatch.answer
@@ -1992,15 +2031,38 @@ document.addEventListener('DOMContentLoaded', function() {
                 .trim();
             if (query.length < 2) return null;
 
+            const fetchSummaryFallback = async title => {
+                const normalizedTitle = title.charAt(0).toUpperCase() + title.slice(1);
+                const summaryUrl = new URL(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(normalizedTitle.replace(/\s+/g, '_'))}`);
+                const summary = await fetchAiSource(summaryUrl);
+                if (!summary || summary.type === 'disambiguation' || typeof summary.extract !== 'string' || !summary.extract.trim()) return null;
+                return { title: summary.title || title, extract: summary.extract.trim(), summaryOnly: true };
+            };
+
+            const searchQuery = detailed && /\bchetak\b/i.test(question) && /\b(?:pratap|horse|haldighati|escape)\b/i.test(question)
+                ? 'Chetak horse Maharana Pratap'
+                : query;
             const searchUrl = new URL('https://en.wikipedia.org/w/api.php');
             searchUrl.searchParams.set('action', 'query');
             searchUrl.searchParams.set('list', 'search');
-            searchUrl.searchParams.set('srsearch', query);
+            searchUrl.searchParams.set('srsearch', searchQuery);
             searchUrl.searchParams.set('srlimit', detailed ? '5' : '1');
             searchUrl.searchParams.set('format', 'json');
             searchUrl.searchParams.set('origin', '*');
 
-            const searchData = await fetchAiSource(searchUrl);
+            let searchData;
+            try {
+                searchData = await fetchAiSource(searchUrl);
+                if (searchData?.error) throw new Error('Wikipedia search returned an API error');
+            } catch (searchError) {
+                try {
+                    const summary = await fetchSummaryFallback(query);
+                    if (summary) return summary;
+                } catch (summaryError) {
+                    console.error('Wikipedia summary fallback failed', summaryError);
+                }
+                throw searchError;
+            }
             const candidates = searchData?.query?.search || [];
             const topicTerms = getQuestionTerms(question);
             const title = detailed && topicTerms.length
@@ -2026,13 +2088,28 @@ document.addEventListener('DOMContentLoaded', function() {
             extractUrl.searchParams.set('format', 'json');
             extractUrl.searchParams.set('origin', '*');
 
-            const extractData = await fetchAiSource(extractUrl);
+            let extractData;
+            try {
+                extractData = await fetchAiSource(extractUrl);
+                if (extractData?.error) throw new Error('Wikipedia extract returned an API error');
+            } catch (extractError) {
+                try {
+                    const summary = await fetchSummaryFallback(title);
+                    if (summary) return summary;
+                } catch (summaryError) {
+                    console.error('Wikipedia summary fallback failed', summaryError);
+                }
+                throw extractError;
+            }
             const pages = extractData && extractData.query && extractData.query.pages
                 ? Object.values(extractData.query.pages)
                 : [];
             const page = pages.find(item => item && item.extract);
 
-            if (!page) return null;
+            if (!page) {
+                try { return await fetchSummaryFallback(title); }
+                catch (error) { console.error('Wikipedia summary fallback failed', error); return null; }
+            }
 
             return {
                 title: page.title || title,
@@ -2076,6 +2153,301 @@ document.addEventListener('DOMContentLoaded', function() {
             } finally {
                 window.clearTimeout(timeout);
             }
+        };
+
+        // A deterministic, offline-first set of school-math solvers. These only
+        // answer question shapes that can be parsed completely, so an uncertain
+        // word problem never receives a made-up answer. Fractions use BigInt to
+        // avoid the rounding errors that are common with JavaScript decimals.
+        const getSchoolMathAnswer = question => {
+            if (typeof BigInt !== 'function' || typeof question !== 'string' || question.length > 600) return null;
+            const numberSource = '[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)';
+            const valueSource = `${numberSource}(?:\\s*\\/\\s*${numberSource})?`;
+            const normalized = question.replace(/−/g, '-').replace(/×/g, 'x').replace(/÷/g, '/').replace(/,/g, '').replace(/\s+/g, ' ').trim();
+            const gcd = (first, second) => {
+                let a = first < 0n ? -first : first;
+                let b = second < 0n ? -second : second;
+                while (b !== 0n) { const remainder = a % b; a = b; b = remainder; }
+                return a;
+            };
+            const rational = (numerator, denominator = 1n) => {
+                if (denominator === 0n) return null;
+                if (denominator < 0n) { numerator = -numerator; denominator = -denominator; }
+                const divisor = gcd(numerator, denominator);
+                return { numerator: numerator / divisor, denominator: denominator / divisor };
+            };
+            const parseDecimal = text => {
+                const clean = text.trim();
+                if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(clean)) return null;
+                const negative = clean.startsWith('-');
+                const unsigned = clean.replace(/^[+-]/, '');
+                const [whole, decimal = ''] = unsigned.split('.');
+                const numerator = BigInt(`${whole || '0'}${decimal}`) * (negative ? -1n : 1n);
+                return rational(numerator, 10n ** BigInt(decimal.length));
+            };
+            const parseValue = text => {
+                const parts = text.trim().split(/\s*\/\s*/);
+                if (parts.length > 2) return null;
+                const numerator = parseDecimal(parts[0]);
+                if (!numerator) return null;
+                if (parts.length === 1) return numerator;
+                const denominator = parseDecimal(parts[1]);
+                if (!denominator || denominator.numerator === 0n) return null;
+                return rational(numerator.numerator * denominator.denominator, numerator.denominator * denominator.numerator);
+            };
+            const add = (first, second) => rational(first.numerator * second.denominator + second.numerator * first.denominator, first.denominator * second.denominator);
+            const subtract = (first, second) => rational(first.numerator * second.denominator - second.numerator * first.denominator, first.denominator * second.denominator);
+            const multiply = (first, second) => rational(first.numerator * second.numerator, first.denominator * second.denominator);
+            const divide = (first, second) => second.numerator === 0n ? null : rational(first.numerator * second.denominator, first.denominator * second.numerator);
+            const isZero = value => value && value.numerator === 0n;
+            const decimalText = value => {
+                let denominator = value.denominator;
+                let twos = 0;
+                let fives = 0;
+                while (denominator % 2n === 0n) { denominator /= 2n; twos += 1; }
+                while (denominator % 5n === 0n) { denominator /= 5n; fives += 1; }
+                if (denominator !== 1n) return null;
+                const scale = Math.max(twos, fives);
+                if (scale > 18) return null;
+                const scaled = value.numerator * 2n ** BigInt(scale - twos) * 5n ** BigInt(scale - fives);
+                const negative = scaled < 0n;
+                const digits = (negative ? -scaled : scaled).toString().padStart(scale + 1, '0');
+                const whole = scale ? digits.slice(0, -scale) : digits;
+                const fraction = scale ? digits.slice(-scale).replace(/0+$/, '') : '';
+                return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
+            };
+            const display = (value, preferFraction = false) => {
+                if (!value) return '';
+                if (value.denominator === 1n) return value.numerator.toString();
+                const decimal = decimalText(value);
+                return !preferFraction && decimal !== null ? decimal : `${value.numerator}/${value.denominator}`;
+            };
+            const mixedDisplay = value => {
+                if (!value || value.denominator === 1n) return value ? value.numerator.toString() : '';
+                const negative = value.numerator < 0n;
+                const magnitude = negative ? -value.numerator : value.numerator;
+                const whole = magnitude / value.denominator;
+                const remainder = magnitude % value.denominator;
+                if (whole === 0n) return `${negative ? '-' : ''}${remainder}/${value.denominator}`;
+                return `${negative ? '-' : ''}${whole} ${remainder}/${value.denominator}`;
+            };
+            const answer = (result, calculation, explanation) => `Answer: ${result}\n\nCalculation:\n${calculation}\n\nExplanation:\n${explanation}`;
+            const value = text => parseValue(text);
+            const oneHundred = rational(100n);
+            const one = rational(1n);
+
+            // Percentages: percentage of a quantity, reverse percentage, and changes.
+            let match = normalized.match(new RegExp(`(?:what is|find|calculate|compute)?\\s*(${numberSource})\\s*(?:%|percent)\\s+of\\s+(${valueSource})`, 'i'));
+            if (match) {
+                const percentage = value(match[1]);
+                const quantity = value(match[2]);
+                const result = percentage && quantity ? multiply(divide(percentage, oneHundred), quantity) : null;
+                if (result) return answer(display(result, true), `(${display(percentage)} ÷ 100) × ${display(quantity, true)} = ${display(result, true)}`, 'To find a percentage of a quantity, divide the percentage by 100 and multiply by the quantity.');
+            }
+            match = normalized.match(new RegExp(`(${valueSource})\\s+(?:is|are)\\s+(?:what|how many)\\s*(?:%|percent)\\s+of\\s+(${valueSource})`, 'i'));
+            if (match) {
+                const part = value(match[1]);
+                const whole = value(match[2]);
+                const result = part && whole ? multiply(divide(part, whole), oneHundred) : null;
+                if (result) return answer(`${mixedDisplay(result)}%`, `(${display(part, true)} ÷ ${display(whole, true)}) × 100 = ${mixedDisplay(result)}%`, 'Divide the part by the whole, then multiply by 100 to express the result as a percentage.');
+            }
+            const changePatterns = [
+                new RegExp(`\\b(increase|decrease|reduce)\\s+(${valueSource})\\s+by\\s+(${numberSource})\\s*(?:%|percent)`, 'i'),
+                new RegExp(`\\b(${valueSource})\\s+(?:is\\s+)?(increased|decreased|reduced)\\s+by\\s+(${numberSource})\\s*(?:%|percent)`, 'i'),
+                new RegExp(`\\bdiscount\\s+of\\s+(${numberSource})\\s*(?:%|percent)\\s+(?:on|from)\\s+(${valueSource})`, 'i')
+            ];
+            for (let index = 0; index < changePatterns.length; index += 1) {
+                const change = normalized.match(changePatterns[index]);
+                if (!change) continue;
+                const isDiscount = index === 2;
+                const operation = index === 0 ? change[1].toLowerCase() : index === 1 ? change[2].toLowerCase() : 'decrease';
+                const original = value(index === 0 ? change[2] : index === 1 ? change[1] : change[2]);
+                const percentage = value(index === 0 ? change[3] : index === 1 ? change[3] : change[1]);
+                const changeAmount = original && percentage ? multiply(original, divide(percentage, oneHundred)) : null;
+                const result = changeAmount && (operation.startsWith('increase') ? add(original, changeAmount) : subtract(original, changeAmount));
+                if (result) {
+                    const verb = operation.startsWith('increase') ? 'add' : 'subtract';
+                    return answer(display(result, true), `${display(percentage)}% of ${display(original, true)} = ${display(changeAmount, true)}\n${display(original, true)} ${operation.startsWith('increase') ? '+' : '−'} ${display(changeAmount, true)} = ${display(result, true)}`, `First find ${display(percentage)}% of the original value. Then ${verb} that change because this is an ${isDiscount ? 'discount' : operation}.`);
+                }
+            }
+
+            // Fractions, ratios, and direct proportion.
+            const fractionSource = '[+-]?\\d+\\s*\\/\\s*[+-]?\\d+';
+            match = normalized.match(new RegExp(`(${fractionSource})\\s+of\\s+(${valueSource})`, 'i'));
+            if (match) {
+                const fraction = value(match[1]);
+                const quantity = value(match[2]);
+                const result = fraction && quantity ? multiply(fraction, quantity) : null;
+                if (result) return answer(display(result, true), `${display(fraction, true)} × ${display(quantity, true)} = ${display(result, true)}`, '“Of” means multiply. Multiplying the fraction by the quantity gives the required part.');
+            }
+            match = normalized.match(new RegExp(`(?:simplify|reduce)(?:\\s+the)?\\s+ratio(?:\\s+of)?\\s+(${numberSource})\\s*(?::|to)\\s*(${numberSource})`, 'i'));
+            if (match) {
+                const first = value(match[1]);
+                const second = value(match[2]);
+                if (first?.denominator === 1n && second?.denominator === 1n && first.numerator > 0n && second.numerator > 0n) {
+                    const divisor = gcd(first.numerator, second.numerator);
+                    return answer(`${first.numerator / divisor}:${second.numerator / divisor}`, `HCF of ${first.numerator} and ${second.numerator} = ${divisor}\n${first.numerator} ÷ ${divisor} : ${second.numerator} ÷ ${divisor} = ${first.numerator / divisor}:${second.numerator / divisor}`, 'Divide both terms of a ratio by their highest common factor.');
+                }
+            }
+            match = normalized.match(new RegExp(`(?:divide|share|distribute)\\s+(${valueSource})\\s+(?:in|into)\\s+(?:the\\s+)?ratio\\s+(${numberSource})\\s*:\\s*(${numberSource})`, 'i'));
+            if (match) {
+                const total = value(match[1]);
+                const first = value(match[2]);
+                const second = value(match[3]);
+                if (total && first?.denominator === 1n && second?.denominator === 1n && first.numerator > 0n && second.numerator > 0n) {
+                    const parts = first.numerator + second.numerator;
+                    const firstShare = multiply(total, rational(first.numerator, parts));
+                    const secondShare = multiply(total, rational(second.numerator, parts));
+                    return answer(`${display(firstShare, true)} and ${display(secondShare, true)}`, `Total parts = ${first.numerator} + ${second.numerator} = ${parts}\nFirst share = ${display(total, true)} × ${first.numerator}/${parts} = ${display(firstShare, true)}\nSecond share = ${display(total, true)} × ${second.numerator}/${parts} = ${display(secondShare, true)}`, 'Add the ratio terms to find the total number of equal parts, then give each term its share.');
+                }
+            }
+            match = normalized.match(new RegExp(`(${valueSource})\\s*:\\s*(${valueSource})\\s*=\\s*x\\s*:\\s*(${valueSource})`, 'i'));
+            if (match) {
+                const first = value(match[1]);
+                const second = value(match[2]);
+                const last = value(match[3]);
+                const result = first && second && last ? divide(multiply(second, last), first) : null;
+                if (result) return answer(`x = ${display(result, true)}`, `x = (${display(second, true)} × ${display(last, true)}) ÷ ${display(first, true)} = ${display(result, true)}`, 'Use cross multiplication to solve a proportion.');
+            }
+            match = normalized.match(new RegExp(`(${valueSource})\\s*:\\s*(${valueSource})\\s*=\\s*(${valueSource})\\s*:\\s*x`, 'i'));
+            if (match) {
+                const first = value(match[1]);
+                const second = value(match[2]);
+                const third = value(match[3]);
+                const result = first && second && third ? divide(multiply(second, third), first) : null;
+                if (result) return answer(`x = ${display(result, true)}`, `x = (${display(second, true)} × ${display(third, true)}) ÷ ${display(first, true)} = ${display(result, true)}`, 'Use cross multiplication to solve a proportion.');
+            }
+
+            // HCF/LCM and average work entirely with exact integers/fractions.
+            const hcfOrLcm = normalized.match(/\b(hcf|gcf|gcd|lcm|least common multiple|greatest common factor|highest common factor)\b/i);
+            if (hcfOrLcm) {
+                const numbers = normalized.match(new RegExp(numberSource, 'g')) || [];
+                const integers = numbers.map(item => value(item)).filter(item => item?.denominator === 1n && item.numerator > 0n);
+                if (integers.length >= 2) {
+                    const values = integers.map(item => item.numerator);
+                    const isLcm = /lcm|least common/i.test(hcfOrLcm[1]);
+                    const result = isLcm
+                        ? values.reduce((total, item) => total / gcd(total, item) * item)
+                        : values.reduce((total, item) => gcd(total, item));
+                    const label = isLcm ? 'LCM' : 'HCF';
+                    return answer(result.toString(), `${label}(${values.join(', ')}) = ${result}`, `${label} is found using exact whole-number factors.`);
+                }
+            }
+            match = normalized.match(/(?:find|calculate|what is)?\s*(?:the\s+)?(?:average|mean)\s+of\s+([0-9.\s/and]+)[?.!]*$/i);
+            if (match) {
+                const values = (match[1].match(new RegExp(valueSource, 'g')) || []).map(item => value(item));
+                if (values.length >= 2 && values.every(Boolean)) {
+                    const total = values.reduce((sum, item) => add(sum, item), rational(0n));
+                    const result = divide(total, rational(BigInt(values.length)));
+                    return answer(display(result, true), `Sum = ${values.map(item => display(item, true)).join(' + ')} = ${display(total, true)}\nAverage = ${display(total, true)} ÷ ${values.length} = ${display(result, true)}`, 'Add all the values and divide by the number of values.');
+                }
+            }
+
+            // Linear equations in one variable, including forms such as 3x + 5 = 20.
+            const equation = normalized.match(new RegExp(`([+-]?(?:(?:${numberSource})?\\s*x)(?:\\s*[+-]\\s*${numberSource})?)\\s*=\\s*(${numberSource})`, 'i'));
+            if (equation) {
+                const left = equation[1].replace(/\s+/g, '');
+                const leftTerms = left.match(new RegExp(`^([+-]?(?:(?:${numberSource})?x))(?:([+-]${numberSource}))?$`, 'i'));
+                const right = value(equation[2]);
+                if (leftTerms && right) {
+                    const coefficientText = leftTerms[1].slice(0, -1);
+                    const coefficient = value(coefficientText === '' || coefficientText === '+' ? '1' : coefficientText === '-' ? '-1' : coefficientText);
+                    const constant = value(leftTerms[2] || '0');
+                    const result = coefficient && constant && !isZero(coefficient) ? divide(subtract(right, constant), coefficient) : null;
+                    if (result) return answer(`x = ${display(result, true)}`, `${left} = ${display(right, true)}\n${display(coefficient, true)}x = ${display(right, true)} ${constant.numerator < 0n ? '+' : '−'} ${display(rational(constant.numerator < 0n ? -constant.numerator : constant.numerator, constant.denominator), true)} = ${display(subtract(right, constant), true)}\nx = ${display(subtract(right, constant), true)} ÷ ${display(coefficient, true)} = ${display(result, true)}`, 'Move the constant term to the other side, then divide by the coefficient of x.');
+                }
+            }
+            const dividedEquation = normalized.match(new RegExp(`x\\s*\\/\\s*(${numberSource})\\s*([+-])\\s*(${numberSource})\\s*=\\s*(${numberSource})`, 'i'));
+            if (dividedEquation) {
+                const divisor = value(dividedEquation[1]);
+                const constant = value(dividedEquation[3]);
+                const right = value(dividedEquation[4]);
+                const adjusted = divisor && constant && right ? (dividedEquation[2] === '+' ? subtract(right, constant) : add(right, constant)) : null;
+                const result = adjusted && divisor ? multiply(adjusted, divisor) : null;
+                if (result) return answer(`x = ${display(result, true)}`, `x/${display(divisor, true)} = ${display(adjusted, true)}\nx = ${display(adjusted, true)} × ${display(divisor, true)} = ${display(result, true)}`, 'First isolate x divided by the divisor, then multiply both sides by the divisor.');
+            }
+
+            // Common class-5-and-up geometry formulas. A result is returned only
+            // when every required labelled measurement is present.
+            const unitSource = '(mm|cm|m|km|inches?|feet|ft|millimet(?:er|re)s?|centimet(?:er|re)s?|met(?:er|re)s?)';
+            const labelledValue = label => normalized.match(new RegExp(`\\b${label}\\s*(?:=|is|of)?\\s*(${valueSource})\\s*${unitSource}?`, 'i'));
+            const geometryType = normalized.match(/\b(area|perimeter|circumference)\b/i)?.[1].toLowerCase();
+            if (geometryType && /\brectangle\b/i.test(normalized)) {
+                let length = labelledValue('length');
+                let width = labelledValue('width');
+                if (!length || !width) {
+                    const dimensions = normalized.match(new RegExp(`rectangle[^0-9]*(${valueSource})\\s*${unitSource}?\\s*(?:by|x)\\s*(${valueSource})\\s*${unitSource}?`, 'i'));
+                    if (dimensions) { length = [dimensions[0], dimensions[1], dimensions[2]]; width = [dimensions[0], dimensions[2], dimensions[3]]; }
+                }
+                const first = length && value(length[1]);
+                const second = width && value(width[1]);
+                const unit = length?.[2] || width?.[2] || '';
+                if (first && second) {
+                    const result = geometryType === 'area' ? multiply(first, second) : multiply(add(first, second), rational(2n));
+                    const suffix = unit ? geometryType === 'area' ? ` ${unit}²` : ` ${unit}` : geometryType === 'area' ? ' square units' : ' units';
+                    const formula = geometryType === 'area' ? 'length × width' : '2 × (length + width)';
+                    return answer(`${display(result, true)}${suffix}`, `${geometryType === 'area' ? `${display(first, true)} × ${display(second, true)}` : `2 × (${display(first, true)} + ${display(second, true)})`} = ${display(result, true)}${suffix}`, `For a rectangle, ${geometryType} = ${formula}.`);
+                }
+            }
+            if (geometryType && /\bsquare\b/i.test(normalized)) {
+                const sideMatch = labelledValue('side(?: length)?');
+                const side = sideMatch && value(sideMatch[1]);
+                if (side) {
+                    const result = geometryType === 'area' ? multiply(side, side) : multiply(side, rational(4n));
+                    const unit = sideMatch[2] || '';
+                    const suffix = unit ? geometryType === 'area' ? ` ${unit}²` : ` ${unit}` : geometryType === 'area' ? ' square units' : ' units';
+                    return answer(`${display(result, true)}${suffix}`, `${geometryType === 'area' ? `${display(side, true)} × ${display(side, true)}` : `4 × ${display(side, true)}`} = ${display(result, true)}${suffix}`, `For a square, ${geometryType} = ${geometryType === 'area' ? 'side × side' : '4 × side'}.`);
+                }
+            }
+            if (geometryType === 'area' && /\btriangle\b/i.test(normalized)) {
+                const baseMatch = labelledValue('base');
+                const heightMatch = labelledValue('height');
+                const base = baseMatch && value(baseMatch[1]);
+                const height = heightMatch && value(heightMatch[1]);
+                if (base && height) {
+                    const result = divide(multiply(base, height), rational(2n));
+                    const unit = baseMatch[2] || heightMatch[2] || '';
+                    const suffix = unit ? ` ${unit}²` : ' square units';
+                    return answer(`${display(result, true)}${suffix}`, `(${display(base, true)} × ${display(height, true)}) ÷ 2 = ${display(result, true)}${suffix}`, 'The area of a triangle is one-half × base × height.');
+                }
+            }
+            if ((geometryType === 'area' || geometryType === 'circumference') && /\bcircle\b/i.test(normalized)) {
+                const radiusMatch = labelledValue('radius');
+                const radius = radiusMatch && value(radiusMatch[1]);
+                if (radius) {
+                    const coefficient = geometryType === 'area' ? multiply(radius, radius) : multiply(rational(2n), radius);
+                    const coefficientText = display(coefficient, true);
+                    const piTerm = coefficientText === '1' ? 'π' : coefficientText === '-1' ? '-π' : `${coefficientText}π`;
+                    const unit = radiusMatch[2] || '';
+                    const suffix = unit ? geometryType === 'area' ? ` ${unit}²` : ` ${unit}` : geometryType === 'area' ? ' square units' : ' units';
+                    const formula = geometryType === 'area' ? 'πr²' : '2πr';
+                    return answer(`${piTerm}${suffix}`, `${formula} = ${geometryType === 'area' ? `π × ${display(radius, true)}²` : `2 × π × ${display(radius, true)}`} = ${piTerm}${suffix}`, `This is the exact result using π; no rounded value of π was used.`);
+                }
+            }
+
+            // Exact conversions for frequently used school units.
+            const units = {
+                km: ['length', 1000n], kilometre: ['length', 1000n], kilometres: ['length', 1000n], kilometer: ['length', 1000n], kilometers: ['length', 1000n],
+                m: ['length', 1n], metre: ['length', 1n], metres: ['length', 1n], meter: ['length', 1n], meters: ['length', 1n],
+                cm: ['length', 1n, 100n], centimetre: ['length', 1n, 100n], centimetres: ['length', 1n, 100n], centimeter: ['length', 1n, 100n], centimeters: ['length', 1n, 100n],
+                mm: ['length', 1n, 1000n], millimetre: ['length', 1n, 1000n], millimetres: ['length', 1n, 1000n], millimeter: ['length', 1n, 1000n], millimeters: ['length', 1n, 1000n],
+                kg: ['mass', 1000n], kilogram: ['mass', 1000n], kilograms: ['mass', 1000n], g: ['mass', 1n], gram: ['mass', 1n], grams: ['mass', 1n],
+                l: ['capacity', 1000n], litre: ['capacity', 1000n], litres: ['capacity', 1000n], liter: ['capacity', 1000n], liters: ['capacity', 1000n], ml: ['capacity', 1n], millilitre: ['capacity', 1n], millilitres: ['capacity', 1n], milliliter: ['capacity', 1n], milliliters: ['capacity', 1n],
+                hour: ['time', 3600n], hours: ['time', 3600n], hr: ['time', 3600n], hrs: ['time', 3600n], minute: ['time', 60n], minutes: ['time', 60n], min: ['time', 60n], mins: ['time', 60n], second: ['time', 1n], seconds: ['time', 1n], sec: ['time', 1n], secs: ['time', 1n]
+            };
+            match = normalized.match(new RegExp(`(?:convert|change)\\s+(${valueSource})\\s*([a-z]+)\\s+(?:to|into)\\s+([a-z]+)`, 'i'));
+            if (match) {
+                const amount = value(match[1]);
+                const from = units[match[2].toLowerCase()];
+                const to = units[match[3].toLowerCase()];
+                if (amount && from && to && from[0] === to[0]) {
+                    const fromFactor = rational(from[1], from[2] || 1n);
+                    const toFactor = rational(to[1], to[2] || 1n);
+                    const result = divide(multiply(amount, fromFactor), toFactor);
+                    return answer(`${display(result, true)} ${match[3]}`, `${display(amount, true)} ${match[2]} = ${display(result, true)} ${match[3]}`, 'The conversion uses the exact relationship between the two units.');
+                }
+            }
+            return null;
         };
 
         const sanitizeAiReference = reference => {
@@ -2597,24 +2969,33 @@ document.addEventListener('DOMContentLoaded', function() {
                 return { title, body, score, headingScore, index };
             }).filter(section => section.body.length >= 80 && !ignored.test(section.title) && (!terms.length || section.score > 0));
             const bestScore = Math.max(0, ...sections.map(section => section.score));
-            const selected = sections.filter(section => !terms.length || section.score >= Math.max(1, Math.ceil(bestScore * 0.75)))
+            const selected = sections.filter(section => !terms.length || section.score >= Math.max(1, Math.ceil(bestScore * 0.5)))
                 .sort((a, b) => b.score - a.score || a.index - b.index)
-                .slice(0, 4).sort((a, b) => a.index - b.index);
-            return selected.map(section => {
+                .slice(0, 5).sort((a, b) => a.index - b.index);
+            const excerpts = [];
+            let remainingCharacters = 3500;
+            for (const section of selected) {
                 const sentences = section.body.match(/[^.!?]+(?:[.!?]+|$)/g) || [];
                 let excerpt = '';
                 const matchIndex = terms.length && !section.headingScore
                     ? sentences.findIndex(sentence => countMatchingTerms(terms, sentence) > 0)
                     : 0;
                 const start = matchIndex > 0 ? matchIndex - 1 : 0;
-                for (const sentence of sentences.slice(start, start + 4)) {
+                const excerptLimit = Math.min(1000, remainingCharacters - section.title.length - 2);
+                if (excerptLimit <= 0) break;
+                for (const sentence of sentences.slice(start, start + 7)) {
                     const next = sentence.trim();
-                    if (excerpt && excerpt.length + next.length > 900) break;
-                    if (next.length > 900) break;
+                    if (!excerpt && /^\d{4}\s*[–-]\s*\d{4}\s*[)\]]/.test(next)) continue;
+                    if (excerpt.length + (excerpt ? 1 : 0) + next.length > excerptLimit) break;
                     excerpt += `${excerpt ? ' ' : ''}${next}`;
                 }
-                return excerpt ? `${section.title}:\n${excerpt}` : '';
-            }).filter(Boolean);
+                if (excerpt) {
+                    const entry = `${section.title}:\n${excerpt}`;
+                    excerpts.push(entry);
+                    remainingCharacters -= entry.length;
+                }
+            }
+            return excerpts;
         };
 
         const mergeTopicSummaries = (duck, wiki, isAdvanced, question) => {
@@ -2640,7 +3021,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const facts = duck ? duck.facts.slice(0, isAdvanced ? 6 : 2) : [];
             let answer = `${title ? `${title}: ` : ''}${sentences.join(' ')}`;
             if (facts.length) answer += `\n\nKey details:\n${facts.map(fact => `- ${fact}`).join('\n')}`;
-            if (isAdvanced && wiki) {
+            if (isAdvanced && wiki?.summaryOnly) {
+                answer += '\n\nOnly a short Wikipedia summary was available for this question.';
+            } else if (isAdvanced && wiki) {
                 const sections = getDetailedSections(wiki.extract, question, wiki.title);
                 if (sections.length) answer += `\n\nMore detail:\n\n${sections.join('\n\n')}`;
                 else answer += '\n\nI could not find additional article sections clearly related to your question.';
@@ -2838,6 +3221,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 return 'I cannot solve and explain this calculus problem yet. I can currently calculate arithmetic expressions and explain certain symmetric sine and cosine integrals.';
             }
 
+            const schoolMathAnswer = getSchoolMathAnswer(question);
+            if (schoolMathAnswer) return formatMathForMode(schoolMathAnswer);
+
             const expression = getMathExpression(question);
             const word = getDictionaryWord(question);
             const bookQuery = getBookQuery(question);
@@ -2858,7 +3244,10 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             const lookupQuestion = question.replace(/^\s*let\s+(?=[\p{L}])/iu, '')
-                .replace(/\bpyschology\b/gi, 'psychology');
+                .replace(/\bpyschology\b/gi, 'psychology')
+                .replace(/^\s*(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:write|give|provide|generate|compose|create)\s+(?:me\s+)?(?:(?:an?|the)\s+)?(?:(?:long|detailed|comprehensive|thorough|extended|in-depth|elaborate|and|\d+(?:[- ]word)?)[,\s-]+)*(?:answer|essay|article|explanation|summary|overview|paragraphs?)(?:\s+(?:of|in)\s+\d+\s+words?)?\s+(?:about|on|of|regarding|explaining|describing)\s+/i, '')
+                .replace(/\s+(?:in|using|around|of)\s+(?:about\s+)?\d+\s*words?[.!?]*$/i, '')
+                .trim() || question;
             const [duckResult, wikiResult] = await Promise.allSettled([
                 lookupDuckDuckGo(lookupQuestion), fetchWikipediaTopic(lookupQuestion, isAdvanced)
             ]);
@@ -2866,12 +3255,16 @@ document.addEventListener('DOMContentLoaded', function() {
             if (wikiResult.status === 'rejected') console.error('Wikipedia lookup failed', wikiResult.reason);
             const questionTerms = getQuestionTerms(lookupQuestion).filter(term => !['let', 'book', 'novel'].includes(term));
             const matchesQuestion = text => !questionTerms.length || countMatchingTerms(questionTerms, text) >= Math.ceil(questionTerms.length / 2);
+            const matchesNamedTopic = title => {
+                const titleTerms = getQuestionTerms(title);
+                return titleTerms.length > 0 && titleTerms.every(term => countMatchingTerms([term], lookupQuestion) > 0);
+            };
             const duckCandidate = duckResult.status === 'fulfilled' ? duckResult.value : null;
             const wikiCandidate = wikiResult.status === 'fulfilled' ? wikiResult.value : null;
             const duck = duckCandidate && matchesQuestion(duckCandidate.title || duckCandidate.text) ? duckCandidate : null;
-            const wiki = wikiCandidate && matchesQuestion(wikiCandidate.title) ? wikiCandidate : null;
+            const wiki = wikiCandidate && (matchesQuestion(wikiCandidate.title) || matchesNamedTopic(wikiCandidate.title)) ? wikiCandidate : null;
             const answerWithReferences = async (selectedDuck, selectedWiki) => {
-                const answer = mergeTopicSummaries(selectedDuck, selectedWiki, isAdvanced, question);
+                const answer = mergeTopicSummaries(selectedDuck, selectedWiki, isAdvanced, lookupQuestion);
                 if (references) {
                     if (selectedWiki) {
                         const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(selectedWiki.title.replace(/ /g, '_'))}`;
@@ -2904,12 +3297,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 return answerWithReferences(null, wiki);
             }
             if (duck || wiki) return answerWithReferences(duck, wiki);
-            if (!isAdvanced && isPratapHistoryQuestion(question)) {
-                return getAiAnswer(question);
+            const hasLocalHistoryContext = /\b(maharana|pratap|haldighati|chetak|mewar|bhamashah|bhil|chavand|aravalli|rawat jhala|ajabde)\b/i.test(question);
+            if (hasLocalHistoryContext && isPratapHistoryQuestion(question)) {
+                const localAnswer = getAiAnswer(question);
+                return isAdvanced
+                    ? `Online sources did not provide a matching answer. Here are related notes built into this site; they may not cover every detail of your question.\n\n${buildAdvancedLocalAnswer(question, { answer: localAnswer })}`
+                    : localAnswer;
             }
-            return duckResult.status === 'rejected' || wikiResult.status === 'rejected'
-                ? 'Online lookup is unavailable right now. Please check your connection and try again.'
-                : 'I could not find a reliable answer. Please rephrase your question or add more detail.';
+            if (duckResult.status === 'rejected' && wikiResult.status === 'rejected') {
+                return 'Online lookup is unavailable right now. Please check your connection and try again.';
+            }
+            if (duckResult.status === 'rejected' || wikiResult.status === 'rejected') {
+                return 'I could not find a reliable answer. One online lookup service is unavailable; try again later or rephrase your question.';
+            }
+            return 'I could not find a reliable answer. Please rephrase your question or add more detail.';
         };
         const resetAiChat = () => {
             stopAiTyping();
@@ -3187,7 +3588,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 : isAdvanced
                     ? 'Finding relevant information'
                     : 'Searching the web';
-            const loadingMessage = addAiLoadingMessage(loadingLabel);
+            const loadingMessage = addAiLoadingMessage(loadingLabel, isAdvanced);
             setAiFormBusy(true);
 
             try {
