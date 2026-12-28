@@ -38,7 +38,13 @@ test('routes calculations, English definitions, books and topics to their servic
         if (url.hostname === 'openlibrary.org') return response({ docs: [{ title: 'Maharana Pratap', author_name: ['A Writer'], first_publish_year: 2003 }] });
         return response({ Heading: 'Mewar', AbstractText: 'A historical kingdom.', AbstractSource: 'Wikipedia' });
     });
-    assert.match(await assistant('calculate (2 + 3) * 4'), /20[\s\S]*math\.js/);
+    const mathReferences = [];
+    const calculated = await assistant('calculate (2 + 3) * 4', { references: mathReferences, advanced: true });
+    assert.match(calculated, /^\(2 \+ 3\) \* 4 = 20/);
+    assert.match(calculated, /Calculation:\n1\. 2 \+ 3 = 5\n2\. 5 × 4 = 20/);
+    assert.match(calculated, /Explanation:[\s\S]*order of operations/);
+    assert.doesNotMatch(calculated, /math\.js/i);
+    assert.equal(mathReferences.length, 0);
     assert.match(await assistant('define courage'), /bravery[\s\S]*Free Dictionary/);
     assert.match(await assistant('books about Maharana Pratap'), /A Writer/);
     assert.match(await assistant('Mewar'), /historical kingdom/);
@@ -70,12 +76,19 @@ test('understands common math, dictionary and book question wording', async () =
         requests.push(url);
         if (url.hostname === 'api.mathjs.org') return response('4');
         if (url.hostname === 'api.dictionaryapi.dev') return response([{ word: 'courage', meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: 'bravery' }] }] }]);
-        return response({ docs: [{ title: 'The Hobbit', author_name: ['J. R. R. Tolkien'] }] });
+        return response({ docs: url.searchParams.get('q') === 'Maharana Pratap'
+            ? [{ title: 'Maharana Pratap of Mewar', author_name: ['A Historian'] }]
+            : [{ title: 'The Hobbit', author_name: ['J. R. R. Tolkien'] }] });
     });
-    assert.match(await assistant('What is the square root of 16?'), /sqrt\(16\) = 4/);
-    assert.equal(await assistant('solve 9 × 9'), '9 * 9 = 81');
+    const squareRoot = await assistant('What is the square root of 16?', { advanced: true });
+    assert.match(squareRoot, /sqrt\(16\) = 4/);
+    assert.match(squareRoot, /Calculation:[\s\S]*4 × 4 = 16/);
+    const multiplication = await assistant('solve 9 × 9', { advanced: true });
+    assert.match(multiplication, /^9 \* 9 = 81/);
+    assert.match(multiplication, /Calculation:\n1\. 9 × 9 = 81/);
+    assert.match(multiplication, /Explanation:[\s\S]*multiplication/);
     assert.match(await assistant('look up courage'), /bravery/);
-    assert.match(await assistant('Can you recommend books about Maharana Pratap?'), /The Hobbit/);
+    assert.match(await assistant('Can you recommend books about Maharana Pratap?'), /Maharana Pratap of Mewar/);
     assert.equal(requests.find(url => url.hostname === 'openlibrary.org').searchParams.get('q'), 'Maharana Pratap');
     assert.match(await assistant('Who wrote the book The Hobbit?'), /J\. R\. R\. Tolkien/);
     const bookRequests = requests.filter(url => url.hostname === 'openlibrary.org');
@@ -87,16 +100,38 @@ test('reports an invalid math expression separately from a service outage', asyn
     assert.match(await assistant('calculate sqrt(16'), /could not evaluate/i);
 });
 
+test('uses short math answers normally and shows working in Think harder mode', async () => {
+    const assistant = makeAssistant(async () => response('20'));
+    const cubic = 'Let a, b, and c be the roots of the polynomial x³ - 6x² + 11x - 6 = 0. What is the value of a³ + b³ + c³?';
+    const integral = String.raw`\int_{0}^{\pi/2} \frac{\sin^3 x}{\sin^3 x + \cos^3 x} dx`;
+    for (const question of ['2 + 2', '(2 + 3) * 4', cubic, integral]) {
+        const short = await assistant(question);
+        const advanced = await assistant(question, { advanced: true });
+        assert.doesNotMatch(short, /Calculation:|Explanation:/, question);
+        assert.match(advanced, /Calculation:[\s\S]*Explanation:/, question);
+        assert.equal(short.split('\n')[0], advanced.split('\n')[0]);
+    }
+});
+
 test('calculates simple expressions exactly without depending on math.js', async () => {
     let requests = 0;
     const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
-    assert.equal(await assistant('2+2='), '2+2 = 4');
-    assert.equal(await assistant('0.1 + 0.2'), '0.1 + 0.2 = 0.3');
-    assert.equal(await assistant('999999999999999999 + 1'), '999999999999999999 + 1 = 1000000000000000000');
-    assert.equal(await assistant('1 / 8'), '1 / 8 = 0.125');
-    assert.equal(await assistant('1 / 0'), 'Division by zero is undefined.');
+    const wholeNumbers = await assistant('2+2=', { advanced: true });
+    assert.match(wholeNumbers, /^2\+2 = 4/);
+    assert.match(wholeNumbers, /Calculation:[\s\S]*2 \+ 2 = 4[\s\S]*Explanation:/);
+    const decimals = await assistant('0.1 + 0.2', { advanced: true });
+    assert.match(decimals, /^0\.1 \+ 0\.2 = 0\.3/);
+    assert.match(decimals, /0\.1 \+ 0\.2 = 0\.3/);
+    const largeNumbers = await assistant('999999999999999999 + 1', { advanced: true });
+    assert.match(largeNumbers, /^999999999999999999 \+ 1 = 1000000000000000000/);
+    const division = await assistant('1 / 8', { advanced: true });
+    assert.match(division, /^1 \/ 8 = 0\.125/);
+    assert.match(division, /1 ÷ 8 = 0\.125/);
+    const divideByZero = await assistant('1 / 0', { advanced: true });
+    assert.match(divideByZero, /^1 \/ 0 = undefined/);
+    assert.match(divideByZero, /Division by zero is undefined/);
     assert.equal(requests, 0);
-    assert.match(await assistant('2 + 3 * 4'), /math\.js is unavailable/);
+    assert.match(await assistant('2 + 3 * 4'), /Calculator is unavailable/);
     assert.equal(requests, 1);
 });
 
@@ -107,7 +142,88 @@ test('sends non-terminating division to math.js instead of presenting a rounded 
         assert.equal(url.searchParams.get('expr'), '1 / 3');
         return response('0.3333333333333333');
     });
-    assert.match(await assistant('1 / 3'), /0\.3333333333333333/);
+    const answer = await assistant('1 / 3');
+    assert.match(answer, /0\.3333333333333333/);
+    assert.match(answer, /may be rounded/);
+});
+
+test('does not display inaccurate intermediate calculations for large or fractional numbers', async () => {
+    const assistant = makeAssistant(async input => {
+        const expression = new URL(input).searchParams.get('expr');
+        if (expression === '(1 / 3) * 3') return response('1');
+        if (expression === '(9007199254740992 - 9007199254740991) * 2') return response('2');
+        throw new Error('unexpected request');
+    });
+    for (const expression of ['(1 / 3) * 3', '(9007199254740992 - 9007199254740991) * 2']) {
+        const answer = await assistant(expression, { advanced: true });
+        assert.match(answer, /detailed breakdown is not available/i);
+        assert.doesNotMatch(answer, /1\. .* = /);
+    }
+    const exact = await assistant('-999999999999999999 + 1', { advanced: true });
+    assert.match(exact, /-999999999999999999 \+ 1 = -999999999999999998/);
+    assert.doesNotMatch(exact, /Change the sign/);
+});
+
+test('explains sums of cubes of roots of monic cubics using Vieta’s formulas', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
+    const answer = await assistant('Let a, b, and c be the roots of the polynomial x³ - 6x² + 11x - 6 = 0. What is the value of a³ + b³ + c³?', { advanced: true });
+    assert.match(answer, /Answer: 36/);
+    assert.match(answer, /a \+ b \+ c = .* = 6/);
+    assert.match(answer, /ab \+ bc \+ ca = q = 11/);
+    assert.match(answer, /abc = .* = 6/);
+    assert.match(answer, /Use the Algebraic Identity/);
+    assert.match(answer, /a³ \+ b³ \+ c³ = 18 \+ \(18\) = 36/);
+    assert.match(answer, /\(x − 1\)\(x − 2\)\(x − 3\)/);
+    const repeatedRoots = await assistant('Let a, b, and c be the roots of the polynomial x^3 - 3x^2 + 3x - 1 = 0. Find a^3 + b^3 + c^3');
+    assert.match(repeatedRoots, /Answer: 3/);
+    const sparse = await assistant('Let a, b, and c be the roots of the polynomial x^3 + 1 = 0. Find a^3 + b^3 + c^3');
+    assert.match(sparse, /Answer: -3/);
+    assert.doesNotMatch(sparse, /\(x − 1\)\(x − 2\)\(x − 3\)/);
+    assert.equal(requests, 0);
+});
+
+test('solves and explains reciprocal questions with quadratic surds', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
+    const question = String.raw`If \(x = 8 - 3\sqrt{7}\), find the value of \(x + \frac{1}{x}\). [[1](https://example.com/source)]`;
+    assert.equal(await assistant(question), 'Answer: 16');
+    const detailed = await assistant(question, { advanced: true });
+    assert.match(detailed, /Answer: 16/);
+    assert.match(detailed, /8 − 3√7/);
+    assert.match(detailed, /8 \+ 3√7/);
+    assert.match(detailed, /8² − 3² × 7 = 1/);
+    assert.match(detailed, /x \+ 1\/x = 16/);
+    assert.equal(await assistant('If x = 2 + sqrt(3), find x + 1/x'), 'Answer: 4');
+    assert.equal(await assistant('If x = 3 - √2, find x + 1/x'), 'Answer: (24 − 6√2) / (7)');
+    assert.equal(await assistant('If x = 1 + √2, find x + 1/x'), 'Answer: 2√2');
+    assert.match(await assistant('If x = 1 - √1, find x + 1/x'), /cannot yet solve/);
+    assert.equal(requests, 0);
+});
+
+test('explains symmetric trigonometric integrals and refuses different calculus problems', async () => {
+    let requests = 0;
+    const assistant = makeAssistant(async () => { requests++; throw new Error('offline'); });
+    const question = String.raw`explain this equation \(\int_{0}^{\pi/2} \frac{\sin^3 x}{\sin^3 x + \cos^3 x} \, dx\)`;
+    const answer = await assistant(question, { advanced: true });
+    assert.match(answer, /Answer: π\/4/);
+    assert.match(answer, /substitute x = π\/2 − t/i);
+    assert.match(answer, /2I = ∫₀\^\(π\/2\) 1 dt = π\/2/);
+    assert.match(answer, /Explanation:[\s\S]*swaps sine and cosine/);
+    const escaped = String.raw`explain this equation \\(\\int\\_{0}^{\\pi/2} \\frac{\\sin^3 x}{\\sin^3 x + \\cos^3 x} \\, dx\\)`;
+    assert.match(await assistant(escaped), /Answer: π\/4/);
+    const variant = await assistant(String.raw`solve \int_{0}^{\pi/2} \frac{\sin^{4} y}{\sin^{4} y + \cos^{4} y} dy`, { advanced: true });
+    assert.match(variant, /Answer: π\/4/);
+    assert.match(variant, /sin\^4\(y\)/);
+    const tVariable = await assistant(String.raw`\int_{0}^{\pi/2} \frac{\sin^3 t}{\sin^3 t + \cos^3 t} dt`, { advanced: true });
+    assert.match(tVariable, /Substitute t = π\/2 − u/);
+    const differentPower = await assistant(String.raw`\int_{0}^{\pi/2} \frac{\sin^3 x}{\sin^3 x + \cos^2 x} dx`);
+    assert.match(differentPower, /cannot solve and explain/i);
+    assert.doesNotMatch(differentPower, /π\/4/);
+    const differentBound = await assistant(String.raw`\int_{0}^{\pi} \frac{\sin^3 x}{\sin^3 x + \cos^3 x} dx`);
+    assert.match(differentBound, /cannot solve and explain/i);
+    assert.match(await assistant('differentiate x squared'), /cannot solve and explain/i);
+    assert.equal(requests, 0);
 });
 
 test('serves the original children’s poem collection by topic or title without network requests', async () => {
@@ -247,6 +363,53 @@ test('collects real website references and relevant library catalog matches for 
     assert.equal(references[1].kind, 'book');
 });
 
+test('finds the matching website and book for The Psychology of Money', async () => {
+    const requests = [];
+    const assistant = makeAssistant(async input => {
+        const url = new URL(input);
+        requests.push(url);
+        if (url.hostname === 'api.duckduckgo.com') return response({
+            Heading: 'The Psychology of Money', AbstractText: 'A book about financial behavior.',
+            AbstractSource: 'Wikipedia', AbstractURL: 'https://en.wikipedia.org/wiki/The_Psychology_of_Money'
+        });
+        if (url.hostname === 'openlibrary.org') return response({ docs: [
+            { key: '/works/OL123W', title: 'The Psychology of Money', author_name: ['Morgan Housel'] },
+            { key: '/works/OL456W', title: 'An unrelated book' }
+        ] });
+        throw new Error('unexpected request');
+    }, async question => {
+        assert.doesNotMatch(question, /pyschology/i);
+        return { title: 'The Psychology of Money (book)', extract: 'A book about financial behavior.' };
+    });
+    for (const question of ['let pyschology of money', 'Tell me about the book The Psychology of Money']) {
+        const references = [];
+        const answer = await assistant(question, { references });
+        assert.match(answer, /financial behavior/i);
+        assert.ok(references.some(item => item.kind === 'web' && item.url.includes('wikipedia.org')));
+        assert.ok(references.some(item => item.kind === 'book' && /Psychology of Money.*Morgan Housel/.test(item.label)));
+        assert.equal(references.some(item => /unrelated/i.test(item.label)), false);
+    }
+    const libraryRequests = requests.filter(url => url.hostname === 'openlibrary.org');
+    assert.ok(libraryRequests.every(url => url.searchParams.get('q') === 'The Psychology of Money'));
+});
+
+test('does not attach unrelated search results or references', async () => {
+    const references = [];
+    const assistant = makeAssistant(async () => response({
+        Heading: 'Unrelated subject', AbstractText: 'This is not the requested topic.',
+        AbstractURL: 'https://example.org/unrelated'
+    }), async () => ({ title: 'Another unrelated article', extract: 'Unrelated.' }));
+    const answer = await assistant('Explain photosynthesis', { references });
+    assert.match(answer, /could not find a reliable answer/i);
+    assert.equal(references.length, 0);
+    const bookReferences = [];
+    const bookAssistant = makeAssistant(async () => response({ docs: [
+        { key: '/works/OL99W', title: 'An unrelated title', author_name: ['Someone Else'] }
+    ] }));
+    assert.match(await bookAssistant('books about photosynthesis', { references: bookReferences }), /No Open Library result/);
+    assert.equal(bookReferences.length, 0);
+});
+
 test('records actual non-Wikipedia web sources and never invents a Bing credit', async () => {
     const references = [];
     const assistant = makeAssistant(async input => {
@@ -329,8 +492,8 @@ test('reports missing results and service failures without redirecting', async (
     const missing = makeAssistant(async () => response({}, 404));
     assert.match(await missing('define nonexistentword'), /No Free Dictionary result/);
     const offline = makeAssistant(async () => { throw new Error('offline'); });
-    assert.equal(await offline('calculate 2 + 2'), '2 + 2 = 4');
-    assert.match(await offline('calculate (2 + 2) * 3'), /math\.js is unavailable/);
+    assert.match(await offline('calculate 2 + 2', { advanced: true }), /^2 \+ 2 = 4[\s\S]*Calculation:[\s\S]*Explanation:/);
+    assert.match(await offline('calculate (2 + 2) * 3'), /Calculator is unavailable/);
     assert.match(await offline('an unfamiliar topic'), /Online lookup is unavailable/);
     assert.match(await offline('books'), /include a title/);
 });

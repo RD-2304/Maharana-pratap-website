@@ -2927,6 +2927,50 @@ body.ai-drawer-open { overflow: hidden; }
     white-space: pre-line;
 }
 
+.ai-math-content > span {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-math-result {
+    padding: 0.35rem 0 0.8rem;
+    color: inherit;
+    font-size: 1.04em;
+    font-weight: 700;
+}
+
+.ai-math-section-title {
+    padding: 0.75rem 0 0.3rem;
+    border-top: 1px solid rgba(160, 150, 200, 0.3);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ai-math-step {
+    padding: 0.65rem 0;
+}
+
+.ai-math-step + .ai-math-step {
+    border-top: 1px solid rgba(160, 150, 200, 0.18);
+}
+
+.ai-math-step-title,
+.ai-math-step-body {
+    display: block;
+}
+
+.ai-math-step-title {
+    margin-bottom: 0.3rem;
+    font-weight: 700;
+}
+
+.ai-math-explanation {
+    padding: 0.25rem 0 0.35rem;
+}
+
 .ai-message-content.is-typing::after {
     display: inline-block;
     width: 2px;
@@ -5030,6 +5074,54 @@ body[data-theme="dark"] .about-card__number {
     letter-spacing: -0.04em;
 }
 
+/* A soft, moving RGB highlight keeps the assistant name readable. */
+.ai-tool-shell #ai-assistant-title .ai-title-desktop,
+.ai-tool-shell #ai-assistant-title .ai-title-mobile {
+    color: #f4f3fb;
+    text-shadow: 0 0 16px rgba(165, 140, 255, 0.35);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+    .ai-tool-shell #ai-assistant-title .ai-title-desktop,
+    .ai-tool-shell #ai-assistant-title .ai-title-mobile {
+        background: linear-gradient(100deg, #eee6ff 0%, #c5adff 22%, #8fe9f4 46%, #ffd2ef 70%, #eee6ff 100%);
+        background-size: 240% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-desktop,
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-mobile {
+        animation: ai-title-rgb-glow 8s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes ai-title-rgb-glow {
+    from { background-position: 0% 50%; }
+    to { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-desktop,
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-mobile {
+        animation: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .ai-tool-shell #ai-assistant-title .ai-title-desktop,
+    .ai-tool-shell #ai-assistant-title .ai-title-mobile,
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-desktop,
+    .ai-tool-shell.is-open #ai-assistant-title .ai-title-mobile {
+        background: none;
+        color: CanvasText;
+        -webkit-text-fill-color: CanvasText;
+        text-shadow: none;
+        animation: none;
+    }
+}
+
 .ai-assistant-header > div:first-child::after {
     margin-top: 0.35rem;
     color: #898da2;
@@ -5130,6 +5222,7 @@ body[data-theme="dark"] .about-card__number {
 
 .ai-nova-orb-wrap {
     position: relative;
+    isolation: isolate;
     display: grid;
     width: 116px;
     height: 116px;
@@ -5138,49 +5231,114 @@ body[data-theme="dark"] .about-card__number {
     place-items: center;
 }
 
+.ai-nova-orb-wrap::before {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(127, 105, 255, 0.2), transparent 68%);
+    animation: ai-nova-ambient 6s ease-in-out infinite;
+    content: '';
+}
+
+.ai-nova-orb-wrap::after {
+    position: absolute;
+    z-index: 0;
+    inset: 10px;
+    border: 1px solid rgba(143, 224, 235, 0.22);
+    border-top-color: rgba(187, 172, 255, 0.55);
+    border-radius: 50%;
+    transform: rotate(-28deg) scaleY(0.74);
+    animation: ai-nova-orbit-tilt 24s linear infinite;
+    content: '';
+}
+
 .ai-nova-orb-halo {
     position: absolute;
-    inset: 9px;
-    border: 1px solid rgba(167, 144, 255, 0.3);
+    z-index: 1;
+    inset: 4px;
+    border: 1px solid rgba(181, 167, 255, 0.16);
+    border-top-color: rgba(181, 167, 255, 0.68);
+    border-right-color: rgba(117, 220, 226, 0.32);
     border-radius: 50%;
-    animation: ai-nova-halo 4s ease-in-out infinite;
+    animation: ai-nova-orbit 18s linear infinite;
+}
+
+.ai-nova-orb-halo::before {
+    position: absolute;
+    inset: 7px;
+    border: 1px solid rgba(181, 167, 255, 0.12);
+    border-radius: 50%;
+    content: '';
+}
+
+.ai-nova-orb-halo::after {
+    position: absolute;
+    top: 8px;
+    right: 13px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #d7ccff;
+    box-shadow: 0 0 9px rgba(188, 166, 255, 0.9);
+    content: '';
 }
 
 .ai-nova-orb {
     position: relative;
+    z-index: 2;
     display: grid;
     width: 75px;
     height: 75px;
     overflow: hidden;
     place-items: center;
-    border: 1px solid rgba(223, 214, 255, 0.43);
+    border: 1px solid rgba(201, 190, 255, 0.38);
     border-radius: 50%;
     background:
-        radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.96), transparent 7%),
-        radial-gradient(ellipse at 34% 27%, #e6dcff 0%, #a58aff 21%, #705cf6 48%, #34349d 76%, #101831 100%);
-    box-shadow: 0 0 22px rgba(151, 122, 255, 0.45), 0 0 62px rgba(115, 92, 255, 0.22), inset -9px -11px 19px rgba(14, 17, 57, 0.56), inset 6px 7px 14px rgba(255, 255, 255, 0.24);
-    animation: ai-nova-float 5s ease-in-out infinite;
+        radial-gradient(circle at 50% 50%, rgba(202, 187, 255, 0.16), transparent 40%),
+        radial-gradient(circle at 34% 25%, rgba(220, 211, 255, 0.32), transparent 35%),
+        radial-gradient(circle at 67% 76%, rgba(92, 211, 215, 0.15), transparent 42%),
+        linear-gradient(145deg, #50458c, #29245c 54%, #141a35);
+    box-shadow: 0 0 28px rgba(136, 111, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -8px 18px rgba(7, 10, 31, 0.42);
+    animation: ai-nova-float 7s ease-in-out infinite;
+}
+
+.ai-nova-orb::before {
+    position: absolute;
+    inset: -35%;
+    background: conic-gradient(from 30deg, transparent 0deg, rgba(174, 156, 255, 0.22) 65deg, transparent 140deg, rgba(117, 226, 224, 0.14) 225deg, transparent 305deg);
+    animation: ai-nova-orbit 20s linear infinite;
+    content: '';
+}
+
+.ai-nova-orb::after {
+    position: absolute;
+    inset: 5px;
+    border: 1px solid rgba(235, 228, 255, 0.12);
+    border-radius: 50%;
+    content: '';
 }
 
 .ai-nova-orb-core {
-    width: 27px;
-    height: 27px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 33% 30%, #fff 0, #e6d8ff 14%, #a591ff 39%, rgba(117, 99, 239, 0.05) 75%);
-    box-shadow: 0 0 20px rgba(237, 226, 255, 0.86);
-    animation: ai-nova-pulse 3.2s ease-in-out infinite;
+    position: relative;
+    z-index: 1;
+    width: 29px;
+    height: 29px;
+    background: linear-gradient(145deg, #fff 8%, #d9caff 55%, #9fdde6 100%);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    animation: ai-nova-pulse 5s ease-in-out infinite;
 }
 
 .ai-nova-orb-shine {
     position: absolute;
-    top: 9px;
-    left: 16px;
-    width: 23px;
-    height: 7px;
+    z-index: 1;
+    top: 8px;
+    left: 15px;
+    width: 30px;
+    height: 12px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.55);
-    filter: blur(5px);
-    transform: rotate(-35deg);
+    background: rgba(230, 225, 255, 0.2);
+    filter: blur(7px);
+    transform: rotate(-28deg);
 }
 
 .ai-welcome-heading {
@@ -5193,35 +5351,48 @@ body[data-theme="dark"] .about-card__number {
     display: none;
 }
 
-.ai-welcome-eyebrow {
-    margin-bottom: 0.45rem;
-    color: #b0a5dc;
+body .ai-tool-shell .ai-welcome-eyebrow {
+    display: inline-block;
+    margin-bottom: 0.8rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid rgba(183, 166, 255, 0.2);
+    border-radius: 999px;
+    background: rgba(165, 140, 255, 0.07);
+    color: #c8bdf1;
     font-size: 0.62rem;
-    letter-spacing: 0.16em;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
 }
 
-.ai-welcome-title {
+body .ai-tool-shell .ai-welcome-title {
     margin: 0;
     color: #f4f3fb;
     font-family: "Manrope", sans-serif;
-    font-size: 1.15rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.4;
+    font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
 }
 
-.ai-welcome-copy {
-    max-width: 440px;
-    margin: 0.6rem 0 0;
-    color: #9a9caf;
+body .ai-tool-shell .ai-welcome-copy {
+    max-width: 390px;
+    margin: 0.65rem 0 0;
+    color: #b6b7c9;
     font-size: 0.88rem;
     line-height: 1.65;
 }
 
-.ai-welcome-hint {
-    margin-top: 0.45rem;
-    color: #73778b;
-    font-size: 0.72rem;
+body .ai-tool-shell .ai-welcome-hint {
+    max-width: 390px;
+    margin-top: 1rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgba(207, 209, 240, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+    color: #a6a9bb;
+    font-size: 0.7rem;
+    line-height: 1.5;
 }
 
 .ai-prompts-heading {
@@ -5404,18 +5575,27 @@ body[data-theme="dark"] .about-card__number {
 }
 
 @keyframes ai-nova-float {
-    0%, 100% { transform: translateY(0) rotate(-4deg); }
-    50% { transform: translateY(-7px) rotate(3deg); }
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
 }
 
 @keyframes ai-nova-pulse {
-    0%, 100% { transform: scale(0.88); opacity: 0.83; }
-    50% { transform: scale(1.08); opacity: 1; }
+    0%, 100% { transform: scale(0.94); opacity: 0.82; }
+    50% { transform: scale(1.04); opacity: 1; }
 }
 
-@keyframes ai-nova-halo {
-    0%, 100% { transform: scale(0.94); opacity: 0.7; }
-    50% { transform: scale(1.08); opacity: 0.22; }
+@keyframes ai-nova-orbit {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes ai-nova-orbit-tilt {
+    from { transform: rotate(-28deg) scaleY(0.74); }
+    to { transform: rotate(332deg) scaleY(0.74); }
+}
+
+@keyframes ai-nova-ambient {
+    0%, 100% { opacity: 0.7; transform: scale(0.94); }
+    50% { opacity: 1; transform: scale(1.04); }
 }
 
 @keyframes ai-nova-appear {
@@ -5493,9 +5673,19 @@ body[data-theme="dark"] .about-card__number {
         height: 68px;
     }
 
-    .ai-welcome-copy {
+    body .ai-tool-shell .ai-welcome-copy {
         max-width: 320px;
         font-size: 0.8rem;
+    }
+
+    body .ai-tool-shell .ai-welcome-eyebrow {
+        margin-bottom: 0.55rem;
+        font-size: 0.58rem;
+    }
+
+    body .ai-tool-shell .ai-welcome-hint {
+        margin-top: 0.7rem;
+        padding: 0.5rem 0.65rem;
     }
 
     .ai-prompts-hint {
@@ -5538,8 +5728,11 @@ body[data-theme="dark"] .about-card__number {
 
 @media (prefers-reduced-motion: reduce) {
     .ai-nova-orb,
+    .ai-nova-orb::before,
     .ai-nova-orb-core,
     .ai-nova-orb-halo,
+    .ai-nova-orb-wrap::before,
+    .ai-nova-orb-wrap::after,
     .ai-welcome-card,
     .ai-launcher-logo,
     .ai-brand-logo,
@@ -5683,6 +5876,22 @@ body[data-theme="dark"] .ai-answer-reference-link {
     grid-template-columns: repeat(auto-fit, minmax(100px, 150px));
     width: 100%;
     max-width: 480px;
+}
+
+@media (max-width: 700px) {
+    .ai-message-bot .ai-image-results,
+    .ai-message-bot .ai-image-results.is-person-portrait {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(110px, 42%);
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        padding-bottom: 0.35rem;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(165, 140, 255, 0.45) transparent;
+        -webkit-overflow-scrolling: touch;
+    }
 }
 
 .ai-image-results.is-person-portrait .ai-image-card img {

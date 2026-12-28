@@ -24,6 +24,10 @@ This is a comprehensive website dedicated to Maharana Pratap, the legendary Rajp
 - Anonymous live presence for visitors using the same browser origin, including pages visited outside About
 - Synergy AI provides in-chat lookups: DuckDuckGo Instant Answers for general topics, math.js for calculations, Free Dictionary for English definitions, and Open Library for book searches. These public services do not require API keys. Try `calculate (2 + 3) * 4`, `what is the meaning of courage?`, or `books about Maharana Pratap`.
 - Simple arithmetic, including `2+2=`, is calculated locally and does not depend on the math.js service. More complex expressions still use the online service.
+- Math questions show a short answer in normal mode. Enable **Think harder** in the + menu and ask again to see available calculation steps and explanations.
+- The assistant can explain the symmetry method for integrals of the form `\int_{0}^{\pi/2} \frac{\sin^n x}{\sin^n x + \cos^n x} dx`, where n is a positive integer. It does not yet solve arbitrary calculus or all school math questions.
+- For questions phrased like “Let a, b, and c be the roots of the polynomial x³ - 6x² + 11x - 6 = 0. What is the value of a³ + b³ + c³?”, it explains Vieta's formulas and the sum-of-cubes identity for monic cubics with integer coefficients.
+- For questions like “If x = 8 - 3√7, find x + 1/x”, it can calculate the exact answer using the conjugate; the detailed method is available in Think harder mode.
 - The chat includes 27 original poems for children, stored in `jscript.js`. A general request such as `kids rhymes` offers three shuffled choices in Simple Mode or ten in Advanced Mode; select a title to read it. Ask for `list all poems` to see the full collection, or request a topic such as `a poem about a rainbow`. To add your own, add an entry with a title, topic words, and lines to the `kidsPoems` collection.
 - For supported questions about a person, the chat can display up to three related images with their Wikimedia Commons credits and licenses. Results may include historical artwork as well as photographs. If suitable images are unavailable, the answer remains text-only.
 

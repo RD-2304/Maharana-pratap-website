@@ -16,7 +16,7 @@ test('accepts public HTTPS references and rejects unsafe or local URLs', () => {
     }
 });
 
-test('renders truthful credits and separately labeled safe book and website links', () => {
+test('retains Wikipedia attribution and renders safe book and website links', () => {
     const start = code.indexOf('        const addAiMessage =');
     const end = code.indexOf('        const addAiWelcomeMessage =', start);
     assert.ok(start >= 0 && end > start);
@@ -29,14 +29,14 @@ test('renders truthful credits and separately labeled safe book and website link
     const context = { URL, document: { createElement: element }, aiWindow: chat, createAiMessageHeading: element,
         sanitizeAiReference: sanitize, stopAiTyping() {}, animateAiAnswer() {} };
     const addMessage = vm.runInNewContext(`${code.slice(start, end)}\naddAiMessage`, context);
-    addMessage('Synergy AI', 'An answer.\n\nSource: Web search: DuckDuckGo', 'bot', { references: [
+    addMessage('Synergy AI', 'An answer.\n\nSource: Wikipedia · CC BY-SA', 'bot', { references: [
         { label: 'An article', url: 'https://example.org/article', kind: 'web' },
         { label: 'A book', url: 'https://openlibrary.org/works/OL123W', kind: 'book' },
         { label: 'Bad', url: 'javascript:alert(1)', kind: 'web' }
     ] });
     const message = chat.children[0];
     const credits = message.children.find(child => child.className === 'ai-text-credits');
-    assert.match(credits.children[1].textContent, /DuckDuckGo/);
+    assert.match(credits.children[1].textContent, /Wikipedia.*CC BY-SA/);
     const panel = message.children.find(child => child.className === 'ai-references');
     const links = panel.children[1].children.map(item => item.children[0]);
     assert.equal(links.length, 2);
@@ -45,6 +45,28 @@ test('renders truthful credits and separately labeled safe book and website link
     assert.equal(links[0].target, '_blank');
     assert.equal(links[0].rel, 'noopener noreferrer');
     assert.match(panel.children[2].textContent, /not read their full text/);
+
+    addMessage('Synergy AI', 'Old answer.\n\nSource: math.js web service', 'bot', { references: [
+        { label: 'Calculation with math.js', url: 'https://api.mathjs.org/v4/?expr=2%2B3', kind: 'web' }
+    ] });
+    const oldAnswer = chat.children[1];
+    assert.equal(oldAnswer.children.some(child => child.className === 'ai-text-credits'), false);
+    assert.equal(oldAnswer.children.some(child => child.className === 'ai-references'), false);
+    assert.equal(oldAnswer.children[1].textContent, 'Old answer.');
+
+    addMessage('Synergy AI', 'No matching images were found on Wikimedia Commons for "masturbaution". Try a different name or description.', 'bot');
+    assert.equal(chat.children[2].children[1].textContent, 'No matching images were found. Try a different name or description.');
+
+    addMessage('Synergy AI', 'A simple answer.', 'bot');
+    assert.equal(chat.children[3].children.some(child => child.className === 'ai-references'), false);
+    addMessage('Synergy AI', 'A web answer.', 'bot', { references: [
+        { label: 'Article', url: 'https://example.org/article', kind: 'web' }
+    ] });
+    assert.equal(chat.children[4].children.find(child => child.className === 'ai-references').children[0].textContent, 'References');
+    addMessage('Synergy AI', 'A book answer.', 'bot', { references: [
+        { label: 'Book', url: 'https://openlibrary.org/works/OL123W', kind: 'book' }
+    ] });
+    assert.equal(chat.children[5].children.find(child => child.className === 'ai-references').children[0].textContent, 'Related books');
 });
 
 test('retains valid references in saved chat history', () => {

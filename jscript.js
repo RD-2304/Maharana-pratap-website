@@ -1309,9 +1309,12 @@ document.addEventListener('DOMContentLoaded', function() {
             if (finishAiTyping) finishAiTyping();
         };
 
-        const animateAiAnswer = (message, copy, fullText) => {
+        const animateAiAnswer = (message, copy, fullText, onFinish = null) => {
             if (mediaMatches('(prefers-reduced-motion: reduce)') || !fullText ||
-                typeof window.requestAnimationFrame !== 'function') return;
+                typeof window.requestAnimationFrame !== 'function') {
+                if (onFinish) onFinish();
+                return;
+            }
 
             const accessibleText = document.createElement('span');
             accessibleText.className = 'sr-only';
@@ -1366,6 +1369,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 aiWindow.removeEventListener('touchmove', onTouchMove);
                 copy.textContent = fullText;
                 copy.classList.remove('is-typing');
+                if (onFinish) onFinish();
                 supportingContent.forEach(element => { element.hidden = false; });
                 if (finishAiTyping === finish) finishAiTyping = null;
             };
@@ -1399,8 +1403,50 @@ document.addEventListener('DOMContentLoaded', function() {
             const copy = document.createElement('p');
             copy.className = 'ai-message-content';
             const attribution = type === 'bot' ? text.match(/\n\nSource: ([^\n]+)$/) : null;
-            const displayedText = attribution ? text.slice(0, attribution.index) : text;
+            const messageText = attribution ? text.slice(0, attribution.index) : text;
+            const displayedText = type === 'bot' ? messageText
+                .replace(/No matching images were found on Wikimedia Commons for "[^\n]*?"\. Try a different name or description\./g, 'No matching images were found. Try a different name or description.')
+                .replace(/(?:from|on) Wikimedia Commons/gi, 'online') : messageText;
             copy.textContent = displayedText;
+
+            const mathSections = type === 'bot'
+                ? displayedText.match(/^([\s\S]+?)\n\nCalculation:\n([\s\S]+?)\n\nExplanation:\n([\s\S]+)$/)
+                : null;
+            const renderMathSections = () => {
+                if (!mathSections) return;
+                const makePart = (className, content) => {
+                    const part = document.createElement('span');
+                    part.className = className;
+                    part.textContent = content;
+                    return part;
+                };
+                const parts = [
+                    makePart('ai-math-result', mathSections[1]),
+                    makePart('ai-math-section-title', 'Step-by-Step Solution')
+                ];
+                const steps = [];
+                mathSections[2].split('\n').forEach(line => {
+                    if (/^\d+\.\s/.test(line) || steps.length === 0) steps.push(line);
+                    else steps[steps.length - 1] += `\n${line}`;
+                });
+                steps.forEach(step => {
+                    const headingMatch = step.match(/^(\d+\. [^\n]{1,80}:)\n([\s\S]+)$/);
+                    if (!headingMatch) {
+                        parts.push(makePart('ai-math-step', step));
+                        return;
+                    }
+                    const section = document.createElement('span');
+                    section.className = 'ai-math-step';
+                    section.appendChild(makePart('ai-math-step-title', headingMatch[1]));
+                    section.appendChild(makePart('ai-math-step-body', headingMatch[2]));
+                    parts.push(section);
+                });
+                parts.push(makePart('ai-math-section-title', 'Explanation'));
+                parts.push(makePart('ai-math-explanation', mathSections[3]));
+                copy.replaceChildren(...parts);
+                copy.classList.add('ai-math-content');
+            };
+            if (mathSections) renderMathSections();
 
             const heading = createAiMessageHeading(speaker);
             if (type === 'user') {
@@ -1507,7 +1553,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 if (choices.children.length) message.appendChild(choices);
             }
-            if (attribution) {
+            // Wikipedia excerpts require their attribution and license to remain visible.
+            if (attribution && /wikipedia|cc by-sa/i.test(attribution[1])) {
                 const credits = document.createElement('details');
                 credits.className = 'ai-text-credits';
                 const summary = document.createElement('summary');
@@ -1518,12 +1565,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 message.appendChild(credits);
             }
             const references = type === 'bot' && Array.isArray(options.references)
-                ? options.references.map(sanitizeAiReference).filter(Boolean).slice(0, 8) : [];
+                ? options.references.map(sanitizeAiReference).filter(reference =>
+                    reference && new URL(reference.url).hostname.toLowerCase() !== 'api.mathjs.org'
+                ).slice(0, 8) : [];
             if (references.length) {
                 const panel = document.createElement('details');
                 panel.className = 'ai-references';
                 const summary = document.createElement('summary');
-                summary.textContent = 'References and related books';
+                const hasBooks = references.some(reference => reference.kind === 'book');
+                const hasWebsites = references.some(reference => reference.kind === 'web');
+                summary.textContent = hasBooks && hasWebsites ? 'References and related books'
+                    : hasBooks ? 'Related books' : 'References';
                 const list = document.createElement('ul');
                 references.forEach(reference => {
                     const item = document.createElement('li');
@@ -1594,7 +1646,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (type === 'bot' && options.suggestAdvanced === true) {
                 const hint = document.createElement('span');
                 hint.className = 'ai-advanced-hint';
-                hint.textContent = 'For a deeper answer, turn on Think harder in the + menu.';
+                hint.textContent = 'For a deeper answer, turn on Think harder in the + menu and ask again.';
                 message.appendChild(hint);
             }
             if (options.disclaimer) {
@@ -1607,7 +1659,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (type === 'bot' && options.animate === true) {
                 stopAiTyping();
-                animateAiAnswer(message, copy, displayedText);
+                animateAiAnswer(message, copy, displayedText, mathSections ? renderMathSections : null);
             }
 
             if (options.scrollToBottom !== false) {
@@ -1661,22 +1713,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const eyebrow = document.createElement('span');
             eyebrow.className = 'ai-welcome-eyebrow';
-            eyebrow.textContent = 'YOUR HISTORY COMPANION';
+            eyebrow.textContent = 'SYNERGY AI · YOUR LEARNING SPACE';
 
             const title = document.createElement('h3');
             title.className = 'ai-welcome-title';
-            title.textContent = 'Welcome to Synergy AI';
+            title.textContent = 'What would you like to learn?';
 
             titleGroup.append(eyebrow, title);
             heading.append(mark, titleGroup);
 
             const copy = document.createElement('p');
             copy.className = 'ai-welcome-copy';
-            copy.textContent = 'Ask about history, calculate an expression, define an English word, or find books.';
+            copy.textContent = 'Explore history with Synergy AI.';
 
             const hint = document.createElement('span');
             hint.className = 'ai-welcome-hint';
-            hint.textContent = 'Online questions are sent to the relevant lookup service. Avoid sharing sensitive information.';
+            hint.textContent = 'For your privacy, avoid sharing sensitive information. Some questions use online services.';
 
             message.append(orbWrap, heading, copy, hint);
             aiWindow.appendChild(message);
@@ -1915,7 +1967,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 label = 'multiplication';
             } else {
                 if (right === 0) {
-                    return 'Division by zero is undefined.';
+                    return buildMathAnswer(`${left} ${operator} ${right}`, 'undefined', {
+                        explanation: 'Division asks how many groups of the divisor fit into the dividend. Zero cannot be used as a divisor, because no number multiplied by zero can produce a non-zero dividend.'
+                    });
                 }
 
                 result = left / right;
@@ -1923,13 +1977,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             const roundedResult = Number.isInteger(result) ? String(result) : String(Number(result.toFixed(6)));
-            const shortAnswer = `${left} ${operator} ${right} = ${roundedResult}.`;
-
-            if (!isAdvanced) {
-                return shortAnswer;
-            }
-
-            return `${shortAnswer}\n\nSteps:\n- Identify the operation: ${label}.\n- Use the two numbers: ${left} and ${right}.\n- Calculate the result: ${roundedResult}.\n\nConclusion:\nThe answer is ${roundedResult}.`;
+            return buildMathAnswer(`${left} ${operator} ${right}`, roundedResult, {
+                explanation: `This is ${label}: use the two given numbers and apply the ${label} operation.`
+            });
         };
 
         const fetchWikipediaTopic = async (question, detailed = false) => {
@@ -2058,6 +2108,111 @@ document.addEventListener('DOMContentLoaded', function() {
             addAiReference(references, { label: `${book.title}${author}`, url: `https://openlibrary.org${book.key}`, kind: 'book' });
         };
 
+        // Use the conjugate to solve x + 1/x for numeric quadratic surds.
+        const getSurdReciprocalAnswer = question => {
+            if (question.length > 1000 || typeof BigInt !== 'function') return null;
+            const normalized = question.trim().toLowerCase()
+                .replace(/\[\[\d+\]\(https?:\/\/[^\s)]+\)\]/g, '')
+                .replace(/\\{2}/g, '\\').replace(/\\[()[\]]/g, '')
+                .replace(/\\/g, '').replace(/[{}]/g, character => character === '{' ? '(' : ')')
+                .replace(/−/g, '-').replace(/\s+/g, '')
+                .replace(/√(\d+)/g, 'sqrt($1)')
+                .replace(/sqrt(\d+)/g, 'sqrt($1)')
+                .replace(/frac\(1\)\(x\)/g, '1/x');
+            const match = normalized.match(/^(?:if|let)x=(\d{1,25})([+-])(\d{0,25})\*?sqrt\((\d{1,25})\)[,;.]?(?:find(?:thevalueof)?|whatis(?:thevalueof)?|calculate|evaluate)x\+1\/x[?.!]*$/);
+            if (!match) return null;
+            const a = BigInt(match[1]);
+            const b = BigInt(match[3] || '1');
+            const d = BigInt(match[4]);
+            if (d === 0n || b === 0n) return null;
+            const sign = match[2] === '+' ? 1n : -1n;
+            const norm = a * a - b * b * d;
+            if (norm === 0n) return 'I cannot yet solve this special case reliably. Please try a different expression.';
+            const original = `${a} ${sign === 1n ? '+' : '−'} ${b}√${d}`;
+            const conjugate = `${a} ${sign === 1n ? '−' : '+'} ${b}√${d}`;
+            let rational = a * (norm + 1n);
+            let radical = sign * b * (norm - 1n);
+            let denominator = norm;
+            if (denominator < 0n) { rational = -rational; radical = -radical; denominator = -denominator; }
+            const gcd = (first, second) => {
+                first = first < 0n ? -first : first;
+                second = second < 0n ? -second : second;
+                while (second !== 0n) { const remainder = first % second; first = second; second = remainder; }
+                return first;
+            };
+            const divisor = gcd(gcd(rational, radical), denominator);
+            rational /= divisor;
+            radical /= divisor;
+            denominator /= divisor;
+            let numerator = rational === 0n && radical !== 0n ? '' : `${rational}`;
+            if (radical !== 0n) {
+                const magnitude = radical < 0n ? -radical : radical;
+                const term = `${magnitude === 1n ? '' : magnitude}√${d}`;
+                numerator += numerator ? ` ${radical < 0n ? '−' : '+'} ${term}` : `${radical < 0n ? '−' : ''}${term}`;
+            }
+            const result = denominator === 1n ? numerator : `(${numerator}) / (${denominator})`;
+            return `Answer: ${result}\n\nCalculation:\n1. Find the Conjugate:\n   x = ${original}, so its conjugate is ${conjugate}.\n2. Multiply the Conjugates:\n   (${original})(${conjugate}) = ${a}² − ${b}² × ${d} = ${norm}.\n3. Find the Reciprocal:\n   Multiply the numerator and denominator of 1/x by the conjugate:\n   1/x = (${conjugate}) / (${norm}).\n4. Add x and Its Reciprocal:\n   x + 1/x = (${original}) + (${conjugate}) / (${norm})\n   x + 1/x = ${result}\n\nExplanation:\nConjugates have opposite signs between the rational and square-root terms. Multiplying them removes the square root from the denominator. Using the exact result avoids rounding errors.`;
+        };
+
+        // Vieta's formulas and the cubic identity give the sum without finding roots.
+        const getCubicRootCubesAnswer = question => {
+            if (question.length > 600 || typeof BigInt !== 'function') return null;
+            const normalized = question.toLowerCase()
+                .replace(/²/g, '^2').replace(/³/g, '^3')
+                .replace(/\^\{([23])\}/g, '^$1')
+                .replace(/−/g, '-').replace(/\s+/g, '');
+            const match = normalized.match(/^let(a),(b),(?:and)?(c)betherootsof(?:the)?(?:polynomial|equation)x\^3([+-]\d{0,30}x\^2)?([+-]\d{0,30}x)?([+-]\d{1,30})?=0[.,;]?(?:whatisthevalueof|find|calculate)(a\^3\+b\^3\+c\^3)[?.!]*$/);
+            if (!match) return null;
+            const coefficient = (term, suffix) => {
+                if (!term) return 0n;
+                const number = suffix ? term.slice(0, -suffix.length) : term;
+                return BigInt(number === '+' ? '1' : number === '-' ? '-1' : number);
+            };
+            const p = coefficient(match[4], 'x^2');
+            const q = coefficient(match[5], 'x');
+            const r = coefficient(match[6], '');
+            const s1 = -p;
+            const product = -r;
+            const square = s1 * s1;
+            const inner = square - 3n * q;
+            const right = s1 * inner;
+            const tripleProduct = 3n * product;
+            const s3 = right + tripleProduct;
+            const check = p === -6n && q === 11n && r === -6n
+                ? ' As a check, the polynomial factors as (x − 1)(x − 2)(x − 3), so 1³ + 2³ + 3³ = 36.'
+                : '';
+            return `Answer: ${s3}\n\nCalculation:\n1. Apply Vieta’s Formulas:\n   For x³ + px² + qx + r = 0, the roots satisfy:\n   a + b + c = −p = −(${p}) = ${s1}\n   ab + bc + ca = q = ${q}\n   abc = −r = −(${r}) = ${product}\n2. Use the Algebraic Identity:\n   a³ + b³ + c³ − 3abc = (a + b + c)[(a + b + c)² − 3(ab + bc + ca)]\n3. Substitute the Known Values:\n   a³ + b³ + c³ − 3(${product}) = (${s1})[(${s1})² − 3(${q})]\n   a³ + b³ + c³ − (${tripleProduct}) = (${s1})(${inner})\n   a³ + b³ + c³ − (${tripleProduct}) = ${right}\n4. Solve for a³ + b³ + c³:\n   a³ + b³ + c³ = ${right} + (${tripleProduct}) = ${s3}\n\nExplanation:\nVieta’s formulas connect the roots to the polynomial’s coefficients. The identity then combines those values to find the sum of cubes, even if the roots are repeated.${check}`;
+        };
+
+        // Recognize only the complete symmetry family; do not infer a solution
+        // from a fragment of a larger expression.
+        const getSymmetricTrigIntegralAnswer = question => {
+            const expression = question.trim()
+                .replace(/^(?:(?:please\s+)?(?:can|could) you\s+)?(?:please\s+)?(?:explain|solve|evaluate|calculate|integrate)(?:\s+(?:this|the)\s+(?:equation|integral|expression))?\s*:?\s*/i, '')
+                .replace(/\\{2}/g, '\\')
+                .replace(/\\[()[\]]/g, '')
+                .replace(/\\(?:left|right)\b/g, '')
+                .replace(/\\[,;! ]/g, '')
+                .replace(/\\/g, '')
+                .replace(/\{/g, '(').replace(/\}/g, ')')
+                .replace(/\s+/g, '')
+                .replace(/\^\((\d+)\)/g, '^$1')
+                .replace(/(sin|cos)\(([a-z])\)/gi, '$1$2')
+                .replace(/[?.!]+$/, '')
+                .toLowerCase();
+            const match = expression.match(/^int_?(?:\(0\)|0)\^(?:\(pi\/2\)|pi\/2)frac\(sin\^(\d+)([a-z])\)\(sin\^\1\2\+cos\^\1\2\)d\2$/);
+            if (!match || !/[1-9]/.test(match[1])) return null;
+
+            const power = match[1];
+            const variable = match[2];
+            const substitute = variable === 't' ? 'u' : 't';
+            const integrand = `sin^${power}(${variable}) / (sin^${power}(${variable}) + cos^${power}(${variable}))`;
+            return `Answer: π/4\n\nCalculation:\n1. Let I = ∫₀^(π/2) ${integrand} d${variable}.\n2. Substitute ${variable} = π/2 − ${substitute}. The limits reverse; reversing them back makes the integral run from 0 to π/2 again. Since sin(π/2 − ${substitute}) = cos(${substitute}) and cos(π/2 − ${substitute}) = sin(${substitute}),\n   I = ∫₀^(π/2) cos^${power}(${substitute}) / (cos^${power}(${substitute}) + sin^${power}(${substitute})) d${substitute}.\n3. Add the original and transformed integrals. Their denominators are the same and their numerators add to that denominator, so\n   2I = ∫₀^(π/2) 1 d${substitute} = π/2.\n4. Divide both sides by 2: I = π/4.\n\nExplanation:\nThe substitution swaps sine and cosine. At each point, the original fraction and its swapped version add to 1. This symmetry turns the difficult-looking integral into the area of a rectangle with height 1 and width π/2.`;
+        };
+
+        const isUnsupportedCalculusRequest = question =>
+            /\\+int(?![a-z])|∫|\b(?:integral|integrate|derivative|differentiate|antiderivative)\b/i.test(question);
+
         const getMathExpression = question => {
             let expression = question.trim()
                 .replace(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:calculate|evaluate|compute|solve|find(?: the value of)?|what(?:'s| is)(?: the value of)?)\s+/i, '')
@@ -2073,6 +2228,181 @@ document.addEventListener('DOMContentLoaded', function() {
             if (words.some(word => !/^(?:sqrt|sin|cos|tan|asin|acos|atan|log|log10|ln|abs|round|floor|ceil|pi|e|exp)$/i.test(word))) return null;
             if (!/[+*/^%()\-]/.test(expression)) return null;
             return expression;
+        };
+
+        const mathOperationLabels = {
+            '+': 'addition',
+            '-': 'subtraction',
+            '*': 'multiplication',
+            '/': 'division',
+            '%': 'remainder',
+            '^': 'exponentiation'
+        };
+
+        const mathOperationSymbols = {
+            '+': '+',
+            '-': '−',
+            '*': '×',
+            '/': '÷',
+            '%': '%',
+            '^': '^'
+        };
+
+        const formatMathWorkingNumber = value => {
+            if (!Number.isFinite(value)) return String(value);
+            const rounded = Number(value.toPrecision(15));
+            return Object.is(rounded, -0) ? '0' : String(rounded);
+        };
+
+        const getArithmeticWorking = (expression, answer) => {
+            const tokens = [];
+            const tokenPattern = /\s*(\d+(?:\.\d+)?|\.\d+|[()+\-*/^%])/y;
+            let position = 0;
+
+            while (position < expression.length) {
+                tokenPattern.lastIndex = position;
+                const match = tokenPattern.exec(expression);
+                if (!match) return [];
+                tokens.push(match[1]);
+                position = tokenPattern.lastIndex;
+            }
+
+            let cursor = 0;
+            const steps = [];
+            const parseExpression = () => {
+                let left = parseTerm();
+                while (tokens[cursor] === '+' || tokens[cursor] === '-') {
+                    const operator = tokens[cursor++];
+                    const right = parseTerm();
+                    if (!left || !right) return null;
+                    const value = operator === '+' ? left.value + right.value : left.value - right.value;
+                    if (!Number.isFinite(value)) return null;
+                    const result = formatMathWorkingNumber(value);
+                    steps.push({ left: left.display, operator, right: right.display, result });
+                    left = { value, display: result };
+                }
+                return left;
+            };
+            const parseTerm = () => {
+                let left = parseUnary();
+                while (tokens[cursor] === '*' || tokens[cursor] === '/' || tokens[cursor] === '%') {
+                    const operator = tokens[cursor++];
+                    const right = parseUnary();
+                    if (!left || !right || ((operator === '/' || operator === '%') && right.value === 0)) return null;
+                    const value = operator === '*' ? left.value * right.value
+                        : operator === '/' ? left.value / right.value : left.value % right.value;
+                    if (!Number.isFinite(value)) return null;
+                    const result = formatMathWorkingNumber(value);
+                    steps.push({ left: left.display, operator, right: right.display, result });
+                    left = { value, display: result };
+                }
+                return left;
+            };
+            const parseUnary = () => {
+                if (tokens[cursor] === '+') {
+                    cursor += 1;
+                    return parseUnary();
+                }
+                if (tokens[cursor] === '-') {
+                    cursor += 1;
+                    const value = parseUnary();
+                    if (!value) return null;
+                    const result = formatMathWorkingNumber(-value.value);
+                    steps.push({ left: value.display, operator: 'negate', result });
+                    return { value: -value.value, display: result };
+                }
+                return parsePower();
+            };
+            const parsePower = () => {
+                let left = parsePrimary();
+                if (tokens[cursor] === '^') {
+                    cursor += 1;
+                    const right = parseUnary();
+                    if (!left || !right) return null;
+                    const value = left.value ** right.value;
+                    if (!Number.isFinite(value)) return null;
+                    const result = formatMathWorkingNumber(value);
+                    steps.push({ left: left.display, operator: '^', right: right.display, result });
+                    left = { value, display: result };
+                }
+                return left;
+            };
+            const parsePrimary = () => {
+                if (tokens[cursor] === '(') {
+                    cursor += 1;
+                    const value = parseExpression();
+                    if (!value || tokens[cursor] !== ')') return null;
+                    cursor += 1;
+                    return { value: value.value, display: value.display };
+                }
+                const token = tokens[cursor];
+                if (!token || !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(token)) return null;
+                cursor += 1;
+                const value = Number(token);
+                return Number.isFinite(value) ? { value, display: token } : null;
+            };
+
+            const parsed = parseExpression();
+            if (!parsed || cursor !== tokens.length || steps.length === 0) return [];
+            // Intermediate floating-point values can lose precision. Only show
+            // these steps when every displayed value is a safe integer and the
+            // independently calculated final result agrees with the answer.
+            if (!Number.isSafeInteger(parsed.value) || String(parsed.value) !== String(answer) ||
+                steps.some(step => !Number.isSafeInteger(Number(step.left)) ||
+                    (step.right !== undefined && !Number.isSafeInteger(Number(step.right))) ||
+                    !Number.isSafeInteger(Number(step.result)))) return [];
+            return steps;
+        };
+
+        const getFunctionWorking = (expression, answer) => {
+            const rootMatch = expression.match(/^sqrt\(\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*\)$/i);
+            if (rootMatch) {
+                const radicand = Number(rootMatch[1]);
+                const numericAnswer = Number(answer);
+                const isExactIntegerRoot = Number.isSafeInteger(numericAnswer) && Number.isSafeInteger(radicand) && numericAnswer * numericAnswer === radicand;
+                return {
+                    steps: isExactIntegerRoot
+                        ? [`1. Find the number that multiplied by itself equals ${rootMatch[1]}: ${answer} × ${answer} = ${rootMatch[1]}.`]
+                        : [`1. A square root is a number that squares to ${rootMatch[1]}.`, `2. Evaluating √${rootMatch[1]} gives ${answer}.`],
+                    explanation: `A square root reverses squaring${isExactIntegerRoot ? `. Since ${answer} squared equals ${rootMatch[1]}, √${rootMatch[1]} is ${answer}.` : `; the displayed result may be rounded.`}`
+                };
+            }
+            return null;
+        };
+
+        const buildMathAnswer = (expression, answer, options = {}) => {
+            const answerText = String(answer).trim();
+            const simple = options.exact ? expression.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([+*/-])\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/) : null;
+            const working = simple && answerText !== 'undefined'
+                ? [{ left: simple[1], operator: simple[2], right: simple[3], result: answerText }]
+                : getArithmeticWorking(expression, answerText);
+            const functionWorking = working.length ? null : getFunctionWorking(expression, answerText);
+            let calculation;
+            let explanation = options.explanation || '';
+
+            if (working.length) {
+                calculation = working.map((step, index) => step.operator === 'negate'
+                    ? `${index + 1}. Change the sign: −(${step.left}) = ${step.result}`
+                    : `${index + 1}. ${step.left} ${mathOperationSymbols[step.operator]} ${step.right} = ${step.result}`
+                ).join('\n');
+                const finalOperation = working[working.length - 1];
+                explanation = explanation || (working.length === 1
+                    ? finalOperation.operator === 'negate'
+                        ? `A leading minus sign changes a number to its opposite: ${answerText}.`
+                        : `This is ${mathOperationLabels[finalOperation.operator]}. Apply that operation to the two numbers to get ${answerText}.`
+                    : 'The expression follows the standard order of operations: parentheses and powers first, then multiplication or division, and finally addition or subtraction.');
+            } else if (functionWorking) {
+                calculation = functionWorking.steps.join('\n');
+                explanation = explanation || functionWorking.explanation;
+            } else if (answerText === 'undefined' && /\//.test(expression)) {
+                calculation = '1. The divisor is 0.\n2. Division by zero is undefined.';
+                explanation = explanation || 'A divisor tells us the size of each group. A group size of zero cannot be used in division.';
+            } else {
+                calculation = `Evaluate the expression: ${expression}.\nThe result is ${answerText}.`;
+                explanation = explanation || 'A detailed breakdown is not available for this expression.';
+            }
+
+            return `${expression} = ${answerText}\n\nCalculation:\n${calculation}\n\nExplanation:\n${explanation}${options.approximate ? '\nDecimal results from the calculator may be rounded.' : ''}`;
         };
 
         // Evaluate simple decimal arithmetic exactly, even if the web service is unavailable.
@@ -2107,7 +2437,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 value = left.value * right.value;
                 scale = left.scale + right.scale;
             } else {
-                if (right.value === 0n) return 'Division by zero is undefined.';
+                if (right.value === 0n) return buildMathAnswer(expression, 'undefined');
                 let numerator = left.value * 10n ** BigInt(right.scale);
                 let denominator = right.value * 10n ** BigInt(left.scale);
                 if (denominator < 0n) { numerator = -numerator; denominator = -denominator; }
@@ -2125,7 +2455,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (scale > 180) return null;
                 value = numerator * 2n ** BigInt(scale - twos) * 5n ** BigInt(scale - fives);
             }
-            return `${expression} = ${formatDecimal(value, scale)}`;
+            return buildMathAnswer(expression, formatDecimal(value, scale), { exact: true });
         };
 
         const lookupMath = async expression => {
@@ -2133,7 +2463,7 @@ document.addEventListener('DOMContentLoaded', function() {
             url.searchParams.set('expr', expression);
             const result = await fetchAiSource(url, 'text');
             if (!result || /^(?:error|syntaxerror|typeerror)/i.test(result.trim())) return null;
-            return `${expression} = ${result.trim()}\n\nSource: math.js web service`;
+            return buildMathAnswer(expression, result.trim(), { approximate: /\d\.\d/.test(result) });
         };
 
         const getDictionaryWord = question => {
@@ -2162,6 +2492,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const getBookQuery = question => {
             if (!/\b(?:books?|novels?|authors?|isbn)\b/i.test(question)) return null;
+            if (/\b(?:tell me about|explain|what is|describe|summary of)\s+(?:(?:the|a)\s+)?(?:book|novel)\b/i.test(question)) return null;
             return question.replace(/^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?/i, '')
                 .replace(/^(?:who (?:wrote|is the author of)|author of)\s+(?:(?:the|a)\s+)?(?:book|novel)\s+/i, '')
                 .replace(/^(?:find|search for|show me|give me|recommend(?: me)?|suggest(?: me)?|list|what are|tell me about)\s+/i, '')
@@ -2176,7 +2507,12 @@ document.addEventListener('DOMContentLoaded', function() {
             url.searchParams.set('fields', 'key,title,author_name,first_publish_year');
             url.searchParams.set('limit', '5');
             const data = await fetchAiSource(url);
-            const books = (data?.docs || []).filter(book => typeof book.title === 'string').slice(0, 5);
+            const queryTerms = normalizeTopicTitle(query).split(' ').filter(term => term.length >= 3 && !['the', 'and', 'for'].includes(term));
+            const books = (Array.isArray(data?.docs) ? data.docs : []).filter(book => {
+                if (!book || typeof book.title !== 'string' || !queryTerms.length) return false;
+                const searchable = normalizeTopicTitle(`${book.title} ${(Array.isArray(book.author_name) ? book.author_name : []).join(' ')}`).split(' ');
+                return queryTerms.every(term => searchable.includes(term));
+            }).slice(0, 5);
             if (!books.length) return null;
             books.forEach(book => addBookReference(references, book));
             return `Book matches for “${query}”:\n\n${books.map((book, i) =>
@@ -2223,12 +2559,13 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         const addRelatedBookReferences = async (topic, references) => {
-            if (!Array.isArray(references) || typeof topic !== 'string' || topic.length < 3 || topic.length > 120 || /\([^)]*\)/.test(topic)) return;
-            const terms = normalizeTopicTitle(topic.replace(/\([^)]*\)/g, ''))
+            if (!Array.isArray(references) || typeof topic !== 'string' || topic.length < 3 || topic.length > 120) return;
+            const cleanTopic = topic.replace(/\s*\([^)]*\)\s*$/, '').trim();
+            const terms = normalizeTopicTitle(cleanTopic)
                 .split(' ').filter(word => word.length >= 3 && !['the', 'and', 'for'].includes(word));
             if (!terms.length || (terms.length === 1 && terms[0].length < 5)) return;
             const url = new URL('https://openlibrary.org/search.json');
-            url.searchParams.set('q', topic);
+            url.searchParams.set('q', cleanTopic);
             url.searchParams.set('fields', 'key,title,author_name');
             url.searchParams.set('limit', '8');
             try {
@@ -2479,27 +2816,39 @@ document.addEventListener('DOMContentLoaded', function() {
             if (isKidsPoemRequest(question)) return getKidsPoemAnswer(question, options.advanced === true);
             const isAdvanced = options.advanced === true;
             const references = Array.isArray(options.references) ? options.references : null;
+            const formatMathForMode = answer => {
+                if (isAdvanced) return answer;
+                const shortAnswer = answer.split('\n\n')[0];
+                return /Decimal results from the calculator may be rounded\./.test(answer)
+                    ? `${shortAnswer}\nDecimal result may be rounded.` : shortAnswer;
+            };
             const isConversational = /^(hi|hello|hey|namaste|hlo|jai|jai hind|jai maharana|thanks|thank you|dhanyavaad|shukriya|how are you|how r u|how r u doing|how r u feeling|can you help me|can u help me|can u help|can you help)[?.!]*$/i.test(normalizeUserQuery(question));
             if (isConversational) return getConversationAnswer(question, options.advanced === true);
+
+            const surdAnswer = getSurdReciprocalAnswer(question);
+            if (surdAnswer) return formatMathForMode(surdAnswer);
+            const cubicAnswer = getCubicRootCubesAnswer(question);
+            if (cubicAnswer) return formatMathForMode(cubicAnswer);
+            if (/\broots\b/i.test(question) && /\b(?:polynomial|equation)\b/i.test(question) && /(?:³|\^\s*(?:3|\{3\}))/.test(question)) {
+                return 'I cannot yet solve this particular roots question. I can explain the sum of cubes of a, b, and c for a monic cubic with integer coefficients when the question follows the form “Let a, b, and c be the roots of the polynomial x³ - 6x² + 11x - 6 = 0. What is the value of a³ + b³ + c³?”';
+            }
+            const integralAnswer = getSymmetricTrigIntegralAnswer(question);
+            if (integralAnswer) return formatMathForMode(integralAnswer);
+            if (isUnsupportedCalculusRequest(question)) {
+                return 'I cannot solve and explain this calculus problem yet. I can currently calculate arithmetic expressions and explain certain symmetric sine and cosine integrals.';
+            }
 
             const expression = getMathExpression(question);
             const word = getDictionaryWord(question);
             const bookQuery = getBookQuery(question);
             if (expression || word || bookQuery !== null) {
                 const localAnswer = expression ? getLocalArithmeticAnswer(expression) : null;
-                if (localAnswer) return localAnswer;
-                const label = expression ? 'math.js' : word ? 'Free Dictionary' : 'Open Library';
+                if (localAnswer) return formatMathForMode(localAnswer);
+                const label = expression ? 'Calculator' : word ? 'Free Dictionary' : 'Open Library';
                 if (bookQuery === '') return 'Please include a title, author, or topic to search for books.';
                 try {
                     const result = expression ? await lookupMath(expression) : word ? await lookupDictionary(word, references) : await lookupBooks(bookQuery, references);
-                    if (result) {
-                        if (expression) {
-                            const url = new URL('https://api.mathjs.org/v4/');
-                            url.searchParams.set('expr', expression);
-                            addAiReference(references, { label: 'Calculation with math.js', url: url.href, kind: 'web' });
-                        }
-                        return result;
-                    }
+                    if (result) return expression ? formatMathForMode(result) : result;
                     return `No ${label} result was found. Please check your ${expression ? 'expression' : word ? 'word' : 'book search'} and try again.`;
                 } catch (error) {
                     console.error(`${label} lookup failed`, error);
@@ -2508,13 +2857,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
 
+            const lookupQuestion = question.replace(/^\s*let\s+(?=[\p{L}])/iu, '')
+                .replace(/\bpyschology\b/gi, 'psychology');
             const [duckResult, wikiResult] = await Promise.allSettled([
-                lookupDuckDuckGo(question), fetchWikipediaTopic(question, isAdvanced)
+                lookupDuckDuckGo(lookupQuestion), fetchWikipediaTopic(lookupQuestion, isAdvanced)
             ]);
             if (duckResult.status === 'rejected') console.error('DuckDuckGo lookup failed', duckResult.reason);
             if (wikiResult.status === 'rejected') console.error('Wikipedia lookup failed', wikiResult.reason);
-            const questionTerms = getQuestionTerms(question);
-            const matchesQuestion = text => !isAdvanced || !questionTerms.length || countMatchingTerms(questionTerms, text) > 0;
+            const questionTerms = getQuestionTerms(lookupQuestion).filter(term => !['let', 'book', 'novel'].includes(term));
+            const matchesQuestion = text => !questionTerms.length || countMatchingTerms(questionTerms, text) >= Math.ceil(questionTerms.length / 2);
             const duckCandidate = duckResult.status === 'fulfilled' ? duckResult.value : null;
             const wikiCandidate = wikiResult.status === 'fulfilled' ? wikiResult.value : null;
             const duck = duckCandidate && matchesQuestion(duckCandidate.title || duckCandidate.text) ? duckCandidate : null;
@@ -2534,13 +2885,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 return answer;
             };
             if (duck && wiki) {
-                const duckTitle = normalizeTopicTitle(duck.title);
-                const wikiTitle = normalizeTopicTitle(wiki.title);
+                const normalizeResultTitle = title => normalizeTopicTitle((title || '').replace(/\s*\((?:book|novel)\)\s*$/i, ''));
+                const duckTitle = normalizeResultTitle(duck.title);
+                const wikiTitle = normalizeResultTitle(wiki.title);
                 let linkedTitle = '';
                 try {
                     const linkedUrl = new URL(duck.url);
                     if (linkedUrl.hostname === 'en.wikipedia.org' && linkedUrl.pathname.startsWith('/wiki/')) {
-                        linkedTitle = normalizeTopicTitle(decodeURIComponent(linkedUrl.pathname.slice(6)));
+                        linkedTitle = normalizeResultTitle(decodeURIComponent(linkedUrl.pathname.slice(6)).replace(/_/g, ' '));
                     }
                 } catch (error) { /* An absent or invalid link cannot establish a match. */ }
                 if (wikiTitle && (duckTitle === wikiTitle || linkedTitle === wikiTitle)) {
@@ -2557,7 +2909,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             return duckResult.status === 'rejected' || wikiResult.status === 'rejected'
                 ? 'Online lookup is unavailable right now. Please check your connection and try again.'
-                : 'I could not find a reliable answer for that query. Try a specific topic, or ask for a definition, calculation, or book search.';
+                : 'I could not find a reliable answer. Please rephrase your question or add more detail.';
         };
         const resetAiChat = () => {
             stopAiTyping();
@@ -2806,7 +3158,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Defensive: also block inside AI flow (voice + prompt clicks)
             if (isBlockedQuery(submittedQuestion)) {
-                addAiWarning('Sorry, this site only supports educational/history questions.Please don\'t use these kind of slangs,offensive language or explicit terms here.');
+                addAiWarning('I can’t help with that request. Please ask an educational question using appropriate language.');
                 return;
             }
 
@@ -2894,19 +3246,19 @@ document.addEventListener('DOMContentLoaded', function() {
                                 : `I could not load additional online images right now, but here is the matching image from this website for "${imageTopic}".`
                             : asksForImageGeneration
                                 ? "I can't generate images myself, and I couldn't load online image results just now. Please try again."
-                                : 'I could not load image results from Wikimedia Commons just now. Check your connection and try again.';
+                                : 'I could not load image results just now. Check your connection and try again.';
                     } else if (displayedImages.length > 0) {
                         answer = asksForImageGeneration
                             ? siteImages.length > 0
-                                ? `I can't generate images myself, but here is the matching image from this website and similar images from Wikimedia Commons for "${imageTopic}".`
-                                : `I can't generate images myself, but here are similar images from Wikimedia Commons for "${imageTopic}".`
+                                ? `I can't generate images myself, but here is the matching image from this website and similar images found online for "${imageTopic}".`
+                                : `I can't generate images myself, but here are similar images found online for "${imageTopic}".`
                             : siteImages.length > 0
                                 ? `Here is the matching image from this website, along with more online images for "${imageTopic}".`
-                                : `Here are images from Wikimedia Commons matching "${imageTopic}".`;
+                                : `Here are images matching "${imageTopic}".`;
                     } else {
                         answer = asksForImageGeneration
                             ? `I can't generate images myself, and I couldn't find matching images online for "${imageTopic}". Try a different description.`
-                            : `No matching images were found on Wikimedia Commons for "${imageTopic}". Try a different name or description.`;
+                            : 'No matching images were found. Try a different name or description.';
                     }
                 }
                 const answerDisclaimer = asksForKidsPoem
@@ -2954,9 +3306,10 @@ document.addEventListener('DOMContentLoaded', function() {
             /\bfucking\b/i,
             /\bmotherfucker\b/i,
             /\bshit\b/i,
+            /\b(?:asshole|bitch|bastard|bullshit|dumbass|jackass)\b/i,
             // Obfuscations (basic leetspeak-ish patterns)
-            /f\s*u\s*c\s*k/i,
-            /s\s*e\s*x/i,
+            /\bf\s*u\s*c\s*k\b/i,
+            /\bs\s*e\s*x\b/i,
             // Anatomy/explicit terms (generic blocking)
             /\bpenis\b/i,
             /\btesticles\b/i,
@@ -2970,6 +3323,7 @@ document.addEventListener('DOMContentLoaded', function() {
             /\bblow\s*job\b/i,
             /\bhandjob\b/i,
             /\bjerk\s*off\b/i,
+            /\bmast[eu]r(?:bat(?:e|es|ed|ing|ion|ions|ory)?|bau(?:tion|te|ting)|ab(?:tion|te|ting|ate|ating))\b/i,
             /\bhot\s*sex\b/i,       
             /\bpussy\b/i,
             /\bdick\b/i,
@@ -3049,7 +3403,7 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         const isBlockedQuery = (q) => {
-            const s = normalizeUserQuery(q);
+            const s = normalizeUserQuery(q).normalize('NFKC').replace(/[\p{P}\p{S}_]+/gu, ' ');
             if (!s.trim()) return false;
             return blockedSexualQueryRegexes.some(rx => rx.test(s));
         };
@@ -3170,7 +3524,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const cleanTranscript = (transcript || '').trim();
                     if (cleanTranscript) {
                         if (isBlockedQuery(cleanTranscript)) {
-                            addAiWarning('Sorry, this site only supports educational/history questions . Please don\'t use these kind of slangs or explicit terms here.');
+                            addAiWarning('I can’t help with that request. Please ask an educational question using appropriate language.');
                         } else {
                             askAi(cleanTranscript);
                             aiInput.focus();
