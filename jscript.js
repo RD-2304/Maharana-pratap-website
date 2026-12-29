@@ -14,6 +14,230 @@ function safeStorageSet(key, value, storageName = 'localStorage') {
     }
 }
 
+const chatWallpapers = {
+    default: 'Default',
+    aravalli: 'Sunset',
+    moonlake: 'Moonlight',
+    lotus: 'Lotus',
+    aurora: 'Aurora',
+    palace: 'Palace',
+    sakura: 'Sakura',
+    cosmos: 'Cosmos',
+    dunes: 'Dunes',
+    reef: 'Reef',
+    forest: 'Forest',
+    doodles: 'Doodles'
+};
+
+function readChatWallpaper(value) {
+    const fallback = { image: 'default', dim: 25 };
+    if (!value) return fallback;
+    try {
+        const { image, dim } = JSON.parse(value);
+        if (!Number.isInteger(dim) || dim < 0 || dim > 80 || typeof image !== 'string') return fallback;
+        // Never treat arbitrary stored URLs or CSS as a wallpaper.
+        if (Object.hasOwn(chatWallpapers, image) || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) {
+            return { image, dim };
+        }
+    } catch {
+        // A damaged preference should leave chat usable.
+    }
+    return fallback;
+}
+
+function paintChatWallpaper(target, { image, dim, thumbnail = false }) {
+    if (image === 'default') {
+        delete target.dataset.wallpaper;
+        target.style.removeProperty('--chat-art');
+        target.style.removeProperty('--chat-dim');
+        return;
+    }
+    const photo = image.startsWith('data:');
+    const source = photo ? image : `${thumbnail ? 'wallpaper-thumbs/' : ''}wallpaper-${image}.jpg`;
+    target.dataset.wallpaper = photo ? 'photo' : image;
+    target.style.setProperty('--chat-art', `url("${source}")`);
+    target.style.setProperty('--chat-dim', dim + '%');
+}
+
+function initChatWallpaper(chat, infoButton, compressImage, closePanels) {
+    const key = 'pratapAiWallpaper';
+    let current = readChatWallpaper(safeStorageGet(key));
+    paintChatWallpaper(chat, current);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'ai-wallpaper-toggle';
+    toggle.title = 'Change chat wallpaper';
+    toggle.setAttribute('aria-haspopup', 'dialog');
+    toggle.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <rect x="2.75" y="3.75" width="18.5" height="16.5" rx="4"/>
+            <circle cx="8.25" cy="9.25" r="1.65"/>
+            <path d="m3.5 17 4-3.5 3.5 3 5.8-6 4.3 4.6"/>
+        </svg>Wallpaper`;
+    infoButton.before(toggle);
+
+    window.addEventListener('storage', event => {
+        if (event.key !== key && event.key !== null) return;
+        current = readChatWallpaper(event.newValue);
+        paintChatWallpaper(chat, current);
+    });
+
+    // Build the picker on demand so its photos aren't downloaded on every page.
+    toggle.addEventListener('click', () => {
+        closePanels();
+        const dialog = document.createElement('dialog');
+        dialog.className = 'ai-wallpaper-dialog';
+        dialog.setAttribute('aria-labelledby', 'ai-wallpaper-title');
+        dialog.setAttribute('closedby', 'any');
+        dialog.innerHTML = `
+            <div class="ai-wallpaper-heading">
+                <h3 id="ai-wallpaper-title">Chat wallpaper</h3>
+                <button type="button" class="ai-wallpaper-close" aria-label="Close wallpaper picker">×</button>
+            </div>
+            <div class="ai-wallpaper-preview" aria-hidden="true">
+                <span>Who was Chetak?</span>
+                <span>Maharana Pratap’s horse.</span>
+            </div>
+            <div class="ai-wallpaper-choices" role="group" aria-label="Wallpapers">
+                ${Object.entries(chatWallpapers).map(([id, label]) => `
+                    <button type="button" data-choice="${id}"><span></span>${label}</button>
+                `).join('')}
+            </div>
+            <div class="ai-wallpaper-upload">
+                <button type="button" data-choice="photo">
+                    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+                    <b>Upload photo</b>
+                </button>
+                <small>JPG, PNG, WebP · 8 MB</small>
+                <button type="button" class="ai-wallpaper-replace" hidden>Replace</button>
+                <input type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Choose wallpaper photo">
+            </div>
+            <div class="ai-wallpaper-status" role="status"></div>
+            <label class="ai-wallpaper-dim">Dim wallpaper
+                <input type="range" min="0" max="80" step="1">
+                <output></output>
+            </label>
+            <div class="ai-wallpaper-actions">
+                <button type="button" class="ai-wallpaper-cancel">Cancel</button>
+                <button type="button" class="ai-wallpaper-apply">Apply</button>
+            </div>`;
+        const find = selector => dialog.querySelector(selector);
+        const preview = find('.ai-wallpaper-preview');
+        const choices = dialog.querySelectorAll('[data-choice]');
+        const photoButton = find('[data-choice="photo"]');
+        const replace = find('.ai-wallpaper-replace');
+        const fileInput = find('input[type="file"]');
+        const dimmer = find('input[type="range"]');
+        const status = find('.ai-wallpaper-status');
+        const apply = find('.ai-wallpaper-apply');
+        const draft = { ...current };
+        let photo = draft.image.startsWith('data:') ? draft.image : '';
+        let uploadToken = 0;
+        let useOnce = false;
+
+        const refreshPreview = () => {
+            paintChatWallpaper(preview, draft);
+            dimmer.disabled = draft.image === 'default';
+            dimmer.value = draft.dim;
+            find('output').textContent = dimmer.disabled ? '—' : draft.dim + '%';
+            for (const button of choices) {
+                const id = button.dataset.choice;
+                button.setAttribute('aria-pressed', String(draft.image === (id === 'photo' ? photo : id)));
+            }
+        };
+
+        const select = image => {
+            ++uploadToken;
+            useOnce = false;
+            apply.textContent = 'Apply';
+            apply.disabled = false;
+            status.textContent = '';
+            draft.image = image;
+            refreshPreview();
+        };
+
+        const showPhoto = () => {
+            photoButton.querySelector('b').textContent = 'Your photo';
+            const thumbnail = photoButton.querySelector('span');
+            thumbnail.replaceChildren();
+            paintChatWallpaper(thumbnail, { image: photo, dim: 0 });
+            find('small').hidden = true;
+            replace.hidden = false;
+        };
+
+        for (const button of choices) {
+            const id = button.dataset.choice;
+            if (id !== 'photo') paintChatWallpaper(button.querySelector('span'), { image: id, dim: 0, thumbnail: true });
+            button.addEventListener('click', () => {
+                if (id === 'photo' && !photo) fileInput.click();
+                else select(id === 'photo' ? photo : id);
+            });
+        }
+        replace.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+            fileInput.value = '';
+            const token = ++uploadToken;
+            apply.disabled = false;
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+                status.textContent = 'Choose a JPG, PNG or WebP image up to 8 MB.';
+                return;
+            }
+            apply.disabled = true;
+            status.textContent = 'Preparing photo…';
+            try {
+                const { src } = await compressImage(file, 1280, 0.84);
+                if (token !== uploadToken || !dialog.open) return;
+                photo = src;
+                showPhoto();
+                select(photo);
+            } catch {
+                if (token !== uploadToken) return;
+                apply.disabled = false;
+                status.textContent = 'Couldn’t open that image. Please choose another.';
+            }
+        });
+
+        dimmer.addEventListener('input', () => {
+            draft.dim = Number(dimmer.value);
+            preview.style.setProperty('--chat-dim', draft.dim + '%');
+            find('output').textContent = draft.dim + '%';
+        });
+        apply.addEventListener('click', () => {
+            if (!useOnce) {
+                const value = JSON.stringify(draft);
+                safeStorageSet(key, value);
+                if (safeStorageGet(key) !== value) {
+                    status.textContent = 'Your browser couldn’t save this wallpaper. You can still use it on this page.';
+                    useOnce = true;
+                    apply.textContent = 'Use once';
+                    return;
+                }
+            }
+            current = draft;
+            paintChatWallpaper(chat, current);
+            dialog.close();
+        });
+
+        find('.ai-wallpaper-close').addEventListener('click', () => dialog.close());
+        find('.ai-wallpaper-cancel').addEventListener('click', () => dialog.close());
+        // Let the browser close just this dialog, keeping the assistant open.
+        dialog.addEventListener('keydown', event => {
+            if (event.key === 'Escape') event.stopPropagation();
+        });
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            toggle.focus({ preventScroll: true });
+        });
+        if (photo) showPhoto();
+        refreshPreview();
+        document.body.append(dialog);
+        dialog.showModal();
+    });
+}
+
 function windowNameHasFlag(flag) {
     return typeof window.name === 'string' && window.name.split('|').includes(flag);
 }
@@ -47,7 +271,11 @@ function isAllowedCommonsSourcePage(source) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function ensureAssistantMarkup() {
+    // Home includes the assistant inside <main>. Keep it outside the replaceable page.
+    const homeAssistant = document.querySelector('main .ai-tool-shell');
+    if (homeAssistant) document.body.append(homeAssistant);
+
     if (!document.getElementById('ai-launcher')) {
         const assistantFonts = document.createElement('link');
         assistantFonts.rel = 'stylesheet';
@@ -163,7 +391,9 @@ document.addEventListener('DOMContentLoaded', function() {
             </section>
         `);
     }
+}
 
+function initPageControls() {
     const themeToggle = document.getElementById('theme-toggle');
     const body = document.body;
 
@@ -188,7 +418,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     const preferredTheme = safeStorageGet('siteTheme');
-    const initialTheme = preferredTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const initialTheme = body.dataset.theme || preferredTheme || (mediaMatches('(prefers-color-scheme: dark)') ? 'dark' : 'light');
     applyTheme(initialTheme);
 
     if (themeToggle) {
@@ -269,18 +499,32 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+}
 
-    // Background music
+function initBackgroundMusic() {
     const audio = document.createElement('audio');
     const audioButton = document.createElement('button');
     const savedMuted = safeStorageGet('backgroundMusicMuted') === 'true';
     let unlockHandlersAdded = false;
 
-    audio.src = 'shoorveer mp.mp3';
+    audio.src = 'maharana-vocal-enhanced.mp3';
     audio.loop = true;
     audio.volume = 0.45;
     audio.muted = savedMuted;
     audio.preload = 'auto';
+
+    // Full reloads and ordinary document navigation can only resume the track.
+    // In-site navigation keeps this very same audio element playing.
+    const positionKey = 'backgroundMusicPosition:' + audio.src;
+    const restorePosition = () => {
+        const seconds = Number(safeStorageGet(positionKey, 'sessionStorage'));
+        if (Number.isFinite(seconds) && seconds > 0) audio.currentTime = seconds;
+    };
+    restorePosition();
+    window.addEventListener('pagehide', () => {
+        safeStorageSet(positionKey, String(audio.currentTime), 'sessionStorage');
+        audio.pause();
+    });
 
     audioButton.type = 'button';
     audioButton.className = 'site-audio-toggle';
@@ -350,7 +594,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     updateAudioButton();
     startMusic();
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        restorePosition();
+        audio.muted = safeStorageGet('backgroundMusicMuted') === 'true';
+        startMusic();
+    });
+}
 
+function initWikiSearch(signal) {
     // Wikipedia search functionality
     const wikiSearchForm = document.getElementById('wiki-search-form');
     const wikiSearchInput = document.getElementById('wiki-search-input');
@@ -395,6 +647,10 @@ document.addEventListener('DOMContentLoaded', function() {
         let promptCharacter = 0;
         let promptDeleting = false;
         let promptTimer;
+        signal.addEventListener('abort', () => {
+            clearTimeout(searchTimeout);
+            clearTimeout(promptTimer);
+        });
 
         const animateSearchPlaceholder = () => {
             if (mediaMatches('(prefers-reduced-motion: reduce)') || wikiSearchInput.value) {
@@ -478,13 +734,13 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!wikiSearchForm.contains(e.target) && !wikiResultsContainer.contains(e.target)) {
                 wikiResultsContainer.classList.add('hidden');
             }
-        });
+        }, { signal });
     }
 
     function searchWikipedia(query) {
         if (!wikiResultsContainer) return;
         
-        fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`)
+        fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`, { signal })
             .then(response => {
                 if (!response.ok) {
                     throw new Error('Wikipedia search request failed.');
@@ -543,7 +799,7 @@ document.addEventListener('DOMContentLoaded', function() {
         articleUrl.searchParams.set('format', 'json');
         articleUrl.searchParams.set('origin', '*');
 
-        fetch(articleUrl.toString(), { credentials: 'omit' })
+        fetch(articleUrl.toString(), { credentials: 'omit', signal })
             .then(response => {
                 if (!response.ok) throw new Error('Wikipedia article request failed.');
                 return response.json();
@@ -579,7 +835,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 showWikipediaStatus('wiki-error', 'Error loading this Wikipedia article. Please try again.');
             });
     }
+}
 
+function initAssistant() {
     const aiForm = document.getElementById('ai-question-form');
     const aiInput = document.getElementById('ai-question-input');
     const aiWindow = document.getElementById('ai-chat-window');
@@ -634,9 +892,9 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         };
 
-        const compressAiImage = async file => {
+        const compressAiImage = async (file, maxSide = 800, quality = 0.72) => {
             const bitmap = await window.createImageBitmap(file);
-            const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+            const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(bitmap.width * scale));
             canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -649,7 +907,7 @@ document.addEventListener('DOMContentLoaded', function() {
             bitmap.close();
             return {
                 name: file.name,
-                src: canvas.toDataURL('image/jpeg', 0.72)
+                src: canvas.toDataURL('image/jpeg', quality)
             };
         };
 
@@ -1742,10 +2000,6 @@ document.addEventListener('DOMContentLoaded', function() {
             animationSymbol.append(symbolDefs, symbolEcho, symbolCore, symbolSeed);
             return animationSymbol;
         };
-
-        const headerMark = document.querySelector('.ai-header-mark');
-        if (aiLauncher) aiLauncher.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-launcher-motion-gradient'));
-        if (headerMark) headerMark.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-header-motion-gradient'));
 
         const addAiWelcomeMessage = () => {
             const message = document.createElement('div');
@@ -3814,8 +4068,17 @@ document.addEventListener('DOMContentLoaded', function() {
             addAiMessage('Synergy AI', text, 'bot');
         };
 
+        const modeIndicator = document.createElement('span');
+        modeIndicator.id = 'ai-mode-indicator';
+        modeIndicator.className = 'ai-mode-indicator';
+        modeIndicator.textContent = 'Advanced mode';
+        aiInputWrapper.append(modeIndicator);
+
         const updateAdvancedModeUi = () => {
             aiForm.classList.toggle('is-advanced', advancedModeEnabled);
+            modeIndicator.hidden = !advancedModeEnabled;
+            if (advancedModeEnabled) aiInput.setAttribute('aria-describedby', modeIndicator.id);
+            else aiInput.removeAttribute('aria-describedby');
 
             if (aiAdvancedModeButton) {
                 aiAdvancedModeButton.classList.toggle('is-active', advancedModeEnabled);
@@ -3827,7 +4090,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             aiInput.placeholder = advancedModeEnabled ? 'Search Deeply... ' : 'Type Anything..';
-
         };
 
         aiForm.addEventListener('submit', event => {
@@ -3835,6 +4097,17 @@ document.addEventListener('DOMContentLoaded', function() {
             askAi(aiInput.value, pendingAiImages.slice());
         });
 
+
+        const headerMark = document.querySelector('.ai-header-mark');
+        if (aiLauncher) aiLauncher.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-launcher-motion-gradient'));
+        if (headerMark) headerMark.replaceChildren(createSynergySymbol('ai-compact-symbol', 'synergy-header-motion-gradient'));
+        if (aiInfoButton) {
+            initChatWallpaper(aiWindow, aiInfoButton, compressAiImage, () => {
+                setAiHistoryOpen(false);
+                setAiInfoOpen(false);
+                setAiToolsMenuOpen(false);
+            });
+        }
 
         aiPrompts.forEach(prompt => {
             prompt.addEventListener('click', () => {
@@ -3893,6 +4166,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 advancedModeEnabled = !advancedModeEnabled;
                 safeStorageSet('pratapAiAdvancedMode', String(advancedModeEnabled));
                 updateAdvancedModeUi();
+                setAiToolsMenuOpen(false);
+                aiInput.focus({ preventScroll: true });
             });
         }
 
@@ -3953,7 +4228,9 @@ document.addEventListener('DOMContentLoaded', function() {
         aiConversations = loadAiConversations();
         resetAiChat();
     }
+}
 
+function initPageContent(signal) {
     const contactForm = document.querySelector('.contact-form');
     const contactTribute = document.getElementById('contact-tribute');
 
@@ -4035,6 +4312,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             window.setTimeout(() => {
+                if (signal.aborted) return;
                 window.location.href = buildContactMailUrl();
 
                 window.setTimeout(() => {
@@ -4075,6 +4353,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let autoScrollTimer = null;
 
         const pauseAutoScroll = () => clearInterval(autoScrollTimer);
+        signal.addEventListener('abort', pauseAutoScroll);
         const resumeAutoScroll = () => {
             if (!shouldAutoScroll) return;
             clearInterval(autoScrollTimer);
@@ -4107,6 +4386,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    const aiWindow = document.getElementById('ai-chat-window');
     const galleryImages = document.querySelectorAll('.scroll-gallery .scroll-item img, .home-scroll-gallery .home-scroll-item img');
 
     if (galleryImages.length || aiWindow) {
@@ -4129,6 +4409,10 @@ document.addEventListener('DOMContentLoaded', function() {
             </figure>
         `;
         document.body.appendChild(lightbox);
+        signal.addEventListener('abort', () => {
+            document.body.classList.remove('lightbox-open');
+            lightbox.remove();
+        });
 
         const lightboxImage = lightbox.querySelector('.gallery-lightbox-image');
         const lightboxCaption = lightbox.querySelector('.gallery-lightbox-caption');
@@ -4269,7 +4553,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     ? event.target.closest('.ai-image-card img')
                     : null;
                 if (image instanceof HTMLImageElement) openLightbox(image);
-            });
+            }, { signal });
 
             aiWindow.addEventListener('keydown', event => {
                 if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -4280,7 +4564,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!image) return;
                 event.preventDefault();
                 openLightbox(image);
-            });
+            }, { signal });
         }
 
         lightboxClose.addEventListener('click', event => {
@@ -4298,7 +4582,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (event.key === 'Escape' && lightbox.classList.contains('is-open')) {
                 closeLightbox();
             }
-        });
+        }, { signal });
     }
 
     // Show upcoming events on button click
@@ -4368,17 +4652,14 @@ document.addEventListener('DOMContentLoaded', function() {
             backToTopBtn.classList.toggle('show', window.scrollY > 240);
         };
 
-        window.addEventListener('scroll', toggleBackToTop, { passive: true });
+        window.addEventListener('scroll', toggleBackToTop, { passive: true, signal });
         toggleBackToTop();
 
         backToTopBtn.addEventListener('click', () => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     }
-});
-
-
-
+}
 
 function toggleContent() {
     var content = document.getElementById("extraContent");
@@ -4414,9 +4695,6 @@ function showStateInfo(stateName) {
 }
 
 function initVisitorPresence() {
-    const visitorList = document.getElementById('visitor-list');
-    const visitorCount = document.getElementById('visitor-count');
-
     const visitorsKey = 'maharanaVisitorPresence';
     const visitorIdKey = 'maharanaVisitorId';
     const activeWindow = 3 * 60 * 1000;
@@ -4435,7 +4713,7 @@ function initVisitorPresence() {
 
     const writeVisitors = (visitors) => safeStorageSet(visitorsKey, JSON.stringify(visitors));
 
-    const renderVisitors = () => {
+    const updateVisitorCount = () => {
         const cutoff = Date.now() - activeWindow;
         const visitors = readVisitors()
             .filter(visitor => visitor && typeof visitor.id === 'string'
@@ -4449,42 +4727,107 @@ function initVisitorPresence() {
         }
         writeVisitors(visitors);
 
-        if (!visitorList || !visitorCount) return;
-
-        visitorCount.textContent = String(visitors.length);
-        const visitorItems = document.createDocumentFragment();
-
-        visitors
-            .sort((first, second) => second.lastSeen - first.lastSeen)
-            .forEach(visitor => {
-                const isCurrent = visitor.id === visitorId;
-                const label = isCurrent ? 'You, browsing now' : `Visitor ${visitor.id.slice(-4).toUpperCase()}`;
-                const initial = isCurrent ? 'Y' : 'V';
-                const item = document.createElement('div');
-                const avatar = document.createElement('span');
-                const text = document.createElement('span');
-                const name = document.createElement('strong');
-                const time = document.createElement('span');
-
-                item.className = 'visitor-list__item';
-                avatar.className = 'visitor-list__avatar';
-                avatar.setAttribute('aria-hidden', 'true');
-                avatar.textContent = initial;
-                name.className = 'visitor-list__name';
-                name.textContent = label;
-                time.className = 'visitor-list__time';
-                time.textContent = 'Active just now';
-                text.append(name, time);
-                item.append(avatar, text);
-                visitorItems.appendChild(item);
-            });
-
-        visitorList.replaceChildren(visitorItems);
+        const visitorCount = document.getElementById('visitor-count');
+        if (visitorCount && visitorCount.textContent !== String(visitors.length)) {
+            visitorCount.textContent = String(visitors.length);
+        }
     };
 
-    renderVisitors();
-    window.setInterval(renderVisitors, heartbeatInterval);
-    window.addEventListener('storage', renderVisitors);
+    window.setInterval(updateVisitorCount, heartbeatInterval);
+    window.addEventListener('storage', updateVisitorCount);
+    return updateVisitorCount;
 }
 
-document.addEventListener('DOMContentLoaded', initVisitorPresence);
+// Keep the music and assistant mounted. Only the page sections and their
+// listeners/timers change when following one of the site's HTML links.
+function initPageNavigation(mountPage) {
+    let page = new AbortController();
+    mountPage(page.signal);
+    if (!['http:', 'https:'].includes(location.protocol)) return;
+
+    const routes = new Set([
+        'index.html', 'biography.html', 'timeline.html', 'battles.html',
+        'legacy.html', 'gallery.html', 'contact.html', 'about.html'
+    ].map(file => new URL(file, location.href).pathname));
+    const sections = ['body > header', 'body > main', 'body > footer'];
+    const metadata = 'meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]';
+    const scrollPositions = new Map();
+    let entry = history.state?.sitePage ?? 0;
+    let displayedPath = location.pathname + location.search;
+    let pending;
+    history.scrollRestoration = 'manual';
+
+    const navigate = async (url, fromHistory) => {
+        pending?.abort();
+        const path = url.pathname + url.search;
+        if (path === displayedPath && url.href === location.href) {
+            if (!fromHistory) window.scrollTo({ top: 0, behavior: 'instant' });
+            return;
+        }
+
+        const request = new AbortController();
+        pending = request;
+        try {
+            const response = await fetch(url, { signal: request.signal, redirect: 'error' });
+            if (!response.ok) throw new Error('Unable to load page');
+            const html = await response.text();
+            if (request.signal.aborted) return;
+
+            const next = new DOMParser().parseFromString(html, 'text/html');
+            const parts = sections.map(selector => next.querySelector(selector));
+            if (!next.title || parts.some(part => !part)) throw new Error('Unexpected page layout');
+            next.querySelector('main .ai-tool-shell')?.remove();
+
+            scrollPositions.set(entry, window.scrollY);
+            if (!fromHistory) {
+                history.pushState({ sitePage: (history.state?.sitePage ?? 0) + 1 }, '', url);
+            }
+            entry = history.state?.sitePage ?? 0;
+            displayedPath = path;
+            page.abort();
+            page = new AbortController();
+            sections.forEach((selector, i) => document.querySelector(selector).replaceWith(parts[i]));
+            document.body.classList.toggle('about-page', next.body.classList.contains('about-page'));
+            document.title = next.title;
+            document.head.querySelectorAll(metadata).forEach(tag => tag.remove());
+            document.head.append(...next.head.querySelectorAll(metadata));
+            mountPage(page.signal);
+
+            const main = document.querySelector('main');
+            main.tabIndex = -1;
+            main.focus({ preventScroll: true });
+            window.scrollTo({ top: fromHistory ? scrollPositions.get(entry) ?? 0 : 0, behavior: 'instant' });
+        } catch (error) {
+            if (request.signal.aborted) return;
+            // A failed fetch should never break a normal link or history traversal.
+            if (url.href === location.href) location.reload();
+            else location.assign(url.href);
+        }
+    };
+
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+            event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[href]');
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !routes.has(url.pathname) || url.hash) return;
+        event.preventDefault();
+        navigate(url, false);
+    });
+
+    window.addEventListener('popstate', () => navigate(new URL(location.href), true));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initBackgroundMusic();
+    ensureAssistantMarkup();
+    initAssistant();
+    const updateVisitorCount = initVisitorPresence();
+    initPageNavigation(signal => {
+        initPageControls();
+        initWikiSearch(signal);
+        initPageContent(signal);
+        updateVisitorCount();
+    });
+});

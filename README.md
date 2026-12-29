@@ -32,6 +32,63 @@ This is a comprehensive website dedicated to Maharana Pratap, the legendary Rajp
 - The chat includes 27 original poems for children, stored in `jscript.js`. A general request such as `kids rhymes` offers three shuffled choices in Simple Mode or ten in Advanced Mode; select a title to read it. Ask for `list all poems` to see the full collection, or request a topic such as `a poem about a rainbow`. To add your own, add an entry with a title, topic words, and lines to the `kidsPoems` collection.
 - For supported questions about a person, the chat can display up to three related images with their Wikimedia Commons credits and licenses. Results may include historical artwork as well as photographs. If suitable images are unavailable, the answer remains text-only.
 
+### Chat wallpapers
+
+Open Synergy AI and select **Wallpaper** beside the information button. Choose one of eleven backgrounds or use **Upload photo** for a JPG, PNG or WebP up to 8 MB. Preview the background, adjust the dimming and select **Apply**. To remove it, choose **Default** and apply again.
+
+The choice applies to all chats on this site in the same browser. Custom photos are resized on the device and stored locally. They stay out of messages and are never sent to a server. Applying a built-in option replaces the stored photo. If browser storage is unavailable, **Use once** applies the wallpaper for the current page.
+
+<details>
+<summary>Original wallpaper assets and image generation prompts</summary>
+
+These artworks were created with the built-in image generation tool and saved as JPEGs for the web. The picker uses small previews from `wallpaper-thumbs/` and loads the full image when selected.
+
+- [Sunset](wallpaper-aravalli.jpg)
+
+  > Use case: illustration-story. Full bleed chat wallpaper artwork, vertical 4:5. Luminous layered Aravalli hills at sunset with a tiny elegant silhouette of a Rajasthani hill fort with domed chhatris on the lower right ridge, a winding glinting river, a small glowing apricot sun through rose haze, indigo shadows, fine silk-screen grain and the delicacy of a miniature painting. Broad quiet shapes across the center, rich violet, muted coral and burnt saffron, a few tiny birds. Premium art print. Edge-to-edge artwork only. No text, lettering, logos, interface, borders, people or mockup.
+
+- [Moonlight](wallpaper-moonlake.jpg)
+
+  > Use case: illustration-story. Full bleed wallpaper artwork, vertical 4:5. A restful midnight indigo scene over a calm lake, distant layered blue mountain silhouettes lining the horizon, a single pearl crescent moon in the upper left, a sky of tiny stars, shimmering moonlight on the still water, delicate pine tree silhouettes at the bottom corners. Rich sapphire and teal, ethereal cinematic digital gouache, faint grain and atmosphere, beautiful restrained light. Quiet spacious center for use behind messages. Edge-to-edge image only, no letters, text, logos, UI, borders, people or mockup.
+
+- [Lotus](wallpaper-lotus.jpg)
+
+  > Use case: illustration-story. A beautiful premium decorative chat wallpaper inspired by the painted lotus gardens of Rajasthan, 4:5 portrait. Flat deep malachite teal backdrop with a flowing all-over pattern of slender curved sage green stems, muted turquoise lotus leaves and exquisite pale blush pink lotus blossoms with warm ochre centers and a few tiny gold dragonflies. A quiet and graceful hand-painted traditional Indian block-print textile, fine painted veins and rich gouache on paper grain, delicate small scale, beautifully spaced with ample negative space and imperfect hand-drawn rhythm across entire image. No single large flower, no borders, no lettering, no logos, no chat or interface elements, no mockup, no text. Only flat edge-to-edge artwork.
+
+- [Aurora](wallpaper-aurora.jpg)
+
+  > Use case: photorealistic-natural. Create one original premium chat wallpaper, square format. An immense, luminous ribbon of mint-green and amethyst aurora borealis swirling over a fjord. Jagged snow-streaked midnight violet mountain silhouettes fade to icy blue above a glassy reflection with small ripples. A few delicate stars. Brightest curtain just above the central mountain ridgeline. Breathtaking, clear, naturalistic long-exposure landscape photography. No buildings or people. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Palace](wallpaper-palace.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. A jewel-like ivory Rajput lake palace in Udaipur, domes, carved arches and little chhatris glowing amber against the dusky sapphire blue hills of Mewar. A long tranquil reflection of the little windows in a midnight teal lake. Delicate coral evening clouds. Intricate contemporary Indian miniature painting in opaque gouache with a little gold detail, finely painted, deeply atmospheric. The palace occupies a narrow horizontal strip at mid-height, as if seen across the lake, with peaceful water below and sky above. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Sakura](wallpaper-sakura.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. A graceful Japanese woodblock-inspired mountain landscape in misty blush pink, lilac, and faded red. A dark twisting cherry tree branch with peach-pink blossoms enters from the right at mid height framing distant snow-capped Mount Fuji, and a soft red sun to the left of the summit. Drifting petals over fine ripples of a calm pink lake. Subtle paper grain, reductive luxurious shapes, balanced asymmetry and ample breathing room. No seals or calligraphy. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Cosmos](wallpaper-cosmos.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. A cinematic retro sci-fi painted space vista. A beautiful glowing copper and coral ringed planet at middle right, half in deep maroon shadow, silvery peach rings sweep diagonally across a deep blackcurrant star field and out of frame. Tiny stars, a subtle plume of purple nebula dust, indigo rocky alien hill silhouettes at the bottom. Moody hand-painted vintage astronomical book illustration, high fidelity, restrained film grain, elegant sense of vastness. No people, buildings or spaceships. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Dunes](wallpaper-dunes.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. A sunlit ochre desert of softly undulating golden sand dunes in Rajasthan. Three tiny dark camels in a line walk along the top of one crisp windswept dune at the middle height of the painting. Saffron crests, slender rippling lines, rust shadows, turquoise sky with a pale cream sun. Refined mid-century travel poster illustration with subtle screen-print texture, strong rhythmic curves and minimal shapes, quiet and cinematic. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Reef](wallpaper-reef.jpg)
+
+  > Use case: photorealistic-natural. Create one original premium chat wallpaper, square format. An underwater view of a single elegant hawksbill sea turtle swimming toward the left through clear, sunlit turquoise water. Rays of sunlight stream down from the rippled surface, a few small silhouetted fish in the distance. The turtle is seen in profile from slightly below, at middle right just above a rich deep blue reef, beautifully patterned shell and fins in dappled light. Atmospheric, serene, photoreal underwater nature photography, broad blue negative space and restrained caustics. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Forest](wallpaper-forest.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. A lush emerald green forest in the monsoon, tall dark tree trunks and deep fern leaves framing a winding luminous jade river with a small cascading waterfall in the middle distance. A soft shaft of golden sunlight falls diagonally through a misty canopy and lights tiny floating fireflies. Dreamy richly layered gouache landscape illustration, layered leaf silhouettes, moody and restful, plenty of dark quiet shadow. No people or buildings. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+- [Doodles](wallpaper-doodles.jpg)
+
+  > Use case: illustration-story. Create one original premium chat wallpaper, square format. An original all-over repeating motif of small, playful hand-drawn line doodles on a solid dark ink-purple ground. Neat outlines in muted lavender with occasional dusty pink or cool periwinkle accents. Invent a mix of shooting stars, spiral galaxies, chai cups, elephants, paper planes, origami boats, little cameras, tiny cacti, music notes, traditional Rajasthani domes, suns and hearts. Approximately seven motifs across, rhythmic scatter, tiny dots between, consistent fine line weight, lots of unmarked purple. Restrained contrast, delightful sketchbook charm, no large centerpiece. No characters, text, letters or numbers. Full bleed artwork only. Keep important features within the middle third vertically so they survive a wide landscape crop. No text, logos, watermarks, borders, UI, chat bubbles or mockups.
+
+</details>
+
 ## Technologies Used
 
 - HTML5
